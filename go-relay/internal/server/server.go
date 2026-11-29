@@ -572,6 +572,8 @@ func New(ctx context.Context, cfg *config.Config, db *database.DB, redis *config
 	if s.Headless != nil {
 		s.Headless.StartCleanupLoop(s.ctx)
 		go s.Headless.WarmUpBrowser()
+
+		s.startHeadlessWatchdog(s.ctx)
 	}
 
 	// Set up auto-start using world-side credentials (KnownClient.credentialId)
