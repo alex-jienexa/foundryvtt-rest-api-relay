@@ -6,8 +6,10 @@ import (
 	"math/rand"
 	"net/http"
 	"sync"
+	"strings"
 	"time"
 
+	"github.com/ThreeHats/foundryvtt-rest-api-relay/go-relay/internal/model"
 	"github.com/gorilla/websocket"
 	"github.com/rs/zerolog/log"
 )
@@ -46,6 +48,8 @@ type clientWSState struct {
 	userID            int64 // relay DB user ID; 0 for connection-token auth or unknown
 	clientID          string
 	scopedUserID      string
+	scoped            bool
+	scopes            []string
 	conn              *websocket.Conn
 	consumerID        string            // stable identity for interactive session cleanup
 	pendingRequestIDs map[string]string // internalID -> clientRequestID
@@ -108,6 +112,18 @@ func clientAPIResolveAndValidate(manager *ClientManager, cfg *ClientAPIConfig, t
 	if validation != nil && validation.ScopedClientID != "" {
 		clientID = validation.ScopedClientID
 	}
+	if validation != nil && len(validation.ScopedClientIDs) > 0 && clientID != "" {
+		allowed := false
+		for _, id := range validation.ScopedClientIDs {
+			if id == clientID {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return "", "", "", "", nil, "API key is not scoped to the specified clientId", http.StatusForbidden
+		}
+	}
 
 	// Auto-resolve clientId
 	if clientID == "" {
@@ -144,22 +160,31 @@ func clientAPIResolveAndValidate(manager *ClientManager, cfg *ClientAPIConfig, t
 		return "", "", "", "", nil, "API key does not match the specified clientId", http.StatusForbidden
 	}
 
+	if validation != nil && len(validation.ScopedUserIDs) > 0 {
+		userID, ok := validation.ScopedUserIDs[clientID]
+		if !ok || userID == "" {
+			return "", "", "", "", nil, "API key is not scoped to a user for this clientId", http.StatusForbidden
+		}
+		scopedUserID = userID
+	}
 	return matchKey, allowedIPs, clientID, scopedUserID, validation, "", 0
 }
 
 // startClientWSPumps sets up the client WS state, sends welcome, and starts ping/read pumps.
-func startClientWSPumps(conn *websocket.Conn, manager *ClientManager, pending *PendingRequests, cfg *ClientAPIConfig, token, matchKey, clientID, scopedUserID string, userID int64) {
+func startClientWSPumps(conn *websocket.Conn, manager *ClientManager, pending *PendingRequests, cfg *ClientAPIConfig, token, matchKey, clientID, scopedUserID string, userID int64, validation *APIKeyValidation) {
 	state := &clientWSState{
 		apiKey:            token,
 		masterAPIKey:      matchKey,
 		userID:            userID,
 		clientID:          clientID,
 		scopedUserID:      scopedUserID,
+		scoped:            validation != nil && validation.IsScoped,
 		conn:              conn,
 		consumerID:        randomStr(8),
 		pendingRequestIDs: make(map[string]string),
 		done:              make(chan struct{}),
 		semaphore:         make(chan struct{}, 100),
+		scopes:            append([]string(nil), validation.Scopes...),
 	}
 
 	kp := token
@@ -308,7 +333,7 @@ func HandleClientAPIConnection(manager *ClientManager, pending *PendingRequests,
 		}
 
 		conn.SetReadDeadline(time.Time{})
-		startClientWSPumps(conn, manager, pending, cfg, token, matchKey, resolvedClientID, scopedUserID, userID)
+		startClientWSPumps(conn, manager, pending, cfg, token, matchKey, resolvedClientID, scopedUserID, userID, validation)
 	}
 }
 
@@ -338,6 +363,12 @@ func handleClientWSMessage(state *clientWSState, manager *ClientManager, pending
 	}
 
 	// Interactive session messages
+	if strings.HasPrefix(msgType, "interactive-session-") || msgType == "interactive-input" {
+		if !clientWSHasAnyScope(state, model.ScopeSessionManage) {
+			sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": "Insufficient scope: session:manage", "requestId": requestID})
+			return
+		}
+	}
 	if msgType == "interactive-session-start" {
 		handleInteractiveSessionStart(state, manager, cfg, msg)
 		return
@@ -358,6 +389,11 @@ func handleClientWSMessage(state *clientWSState, manager *ClientManager, pending
 			"error":     fmt.Sprintf("Unknown message type: %q", msgType),
 			"requestId": requestID,
 		})
+		return
+	}
+
+	if required, ok := clientWSRequiredScope(msgType); state.scoped && (!ok || !clientWSHasAnyScope(state, required...)) {
+		sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": "Insufficient or unmapped scope for WebSocket action: " + msgType, "requestId": requestID})
 		return
 	}
 
@@ -494,6 +530,17 @@ func handleWSSubscribe(state *clientWSState, manager *ClientManager, msg map[str
 	validChannels := map[string]bool{
 		"chat-events": true, "roll-events": true,
 		"hooks": true, "combat-events": true, "actor-events": true, "scene-events": true,
+	}
+	if state.scoped {
+		if channel == "chat-events" {
+			if !clientWSHasAnyScope(state, model.ScopeChatSubscribe, model.ScopeEventsSubscribe) || state.scopedUserID == "" {
+				sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": "Chat subscriptions require chat:subscribe or events:subscribe and a key bound to one user", "requestId": requestID})
+				return
+			}
+		} else if !clientWSHasAnyScope(state, model.ScopeEventsSubscribe) {
+			sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": "Insufficient scope: events:subscribe", "requestId": requestID})
+			return
+		}
 	}
 	if !validChannels[channel] {
 		sendWSJSON(state.conn, map[string]interface{}{
