@@ -184,7 +184,7 @@ func startClientWSPumps(conn *websocket.Conn, manager *ClientManager, pending *P
 		pendingRequestIDs: make(map[string]string),
 		done:              make(chan struct{}),
 		semaphore:         make(chan struct{}, 100),
-		scopes:            append([]string(nil), validation.Scopes...),
+		scopes:            func() []string { if validation == nil { return nil }; return append([]string(nil), validation.Scopes...) }(),
 	}
 
 	kp := token
@@ -533,10 +533,10 @@ func handleWSSubscribe(state *clientWSState, manager *ClientManager, msg map[str
 	}
 	if state.scoped {
 		if channel == "chat-events" {
-			if !clientWSHasAnyScope(state, model.ScopeChatSubscribe, model.ScopeEventsSubscribe) || state.scopedUserID == "" {
-				sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": "Chat subscriptions require chat:subscribe or events:subscribe and a key bound to one user", "requestId": requestID})
-				return
-			}
+			// WSEventConnection currently has no per-user filter in this API.
+			// Do not expose the unfiltered chat firehose to scoped API keys.
+			sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": "Scoped keys must use GET /chat/subscribe for user-filtered chat events", "requestId": requestID})
+			return
 		} else if !clientWSHasAnyScope(state, model.ScopeEventsSubscribe) {
 			sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": "Insufficient scope: events:subscribe", "requestId": requestID})
 			return
