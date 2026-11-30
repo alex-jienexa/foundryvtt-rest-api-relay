@@ -61,6 +61,10 @@ func sseSubscribeHandler(w http.ResponseWriter, r *http.Request, mgr *ws.ClientM
 		helpers.WriteError(w, http.StatusForbidden, "Requested client or user is outside the scoped API key")
 		return
 	}
+	if eventType == "chat" && !hasSSEChatScopes(reqCtx, clientID) {
+		helpers.WriteError(w, http.StatusForbidden, "Chat subscriptions require an API key scoped to one client and one non-GM user")
+		return
+	}
 
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -315,4 +319,26 @@ func resolveSSEUserID(r *http.Request, clientID string) (string, bool) {
 		return "", false
 	}
 	return scopedUserID, true
+}
+
+
+func hasSSEChatScopes(reqCtx *helpers.RequestContext, clientID string) bool {
+	if reqCtx == nil || reqCtx.ScopedKey == nil {
+		return false
+	}
+	key := reqCtx.ScopedKey
+	hasClientScope := key.ScopedClientID == clientID
+	if !hasClientScope {
+		for _, scopedClientID := range key.ScopedClientIDs {
+			if scopedClientID == clientID {
+				hasClientScope = true
+				break
+			}
+		}
+	}
+	hasUserScope := key.ScopedUserID != ""
+	if len(key.ScopedUserIDs) > 0 {
+		hasUserScope = key.ScopedUserIDs[clientID] != ""
+	}
+	return hasClientScope && hasUserScope
 }
