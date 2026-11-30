@@ -542,6 +542,18 @@ func handleClientWSMessage(state *clientWSState, manager *ClientManager, pending
 	}()
 }
 
+// clientWSEventSubscriptionAllowed checks event permissions for the consumer WS API.
+// The current WS chat event adapter does not apply the user filter, so scoped
+// keys must use the user-filtered REST SSE endpoint instead.
+func clientWSEventSubscriptionAllowed(state *clientWSState, channel string) bool {
+	if state == nil || !state.scoped {
+		return true
+	}
+	if channel == "chat-events" {
+		return false
+	}
+	return clientWSHasAnyScope(state, model.ScopeEventsSubscribe)
+}
 func handleWSSubscribe(state *clientWSState, manager *ClientManager, msg map[string]interface{}, cfg *ClientAPIConfig) {
 	requestID, _ := msg["requestId"].(string)
 	channel, _ := msg["channel"].(string)
@@ -550,16 +562,13 @@ func handleWSSubscribe(state *clientWSState, manager *ClientManager, msg map[str
 		"chat-events": true, "roll-events": true,
 		"hooks": true, "combat-events": true, "actor-events": true, "scene-events": true,
 	}
-	if state.scoped {
+	if !clientWSEventSubscriptionAllowed(state, channel) {
+		reason := "Insufficient scope: events:subscribe"
 		if channel == "chat-events" {
-			// WSEventConnection currently has no per-user filter in this API.
-			// Do not expose the unfiltered chat firehose to scoped API keys.
-			sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": "Scoped keys must use GET /chat/subscribe for user-filtered chat events", "requestId": requestID})
-			return
-		} else if !clientWSHasAnyScope(state, model.ScopeEventsSubscribe) {
-			sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": "Insufficient scope: events:subscribe", "requestId": requestID})
-			return
+			reason = "Scoped keys must use GET /chat/subscribe for user-filtered chat events"
 		}
+		sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": reason, "requestId": requestID})
+		return
 	}
 	if !validChannels[channel] {
 		sendWSJSON(state.conn, map[string]interface{}{
