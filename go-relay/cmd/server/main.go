@@ -25,7 +25,7 @@ const version = "3.4.1"
 
 func main() {
 	// Load .env file (silent fail if not found)
-	godotenv.Load()      // .env in current directory
+	godotenv.Load()          // .env in current directory
 	godotenv.Load("../.env") // .env in parent (worktree root)
 
 	// Graceful shutdown context — created early so background goroutines can respect it

@@ -15,19 +15,19 @@ import (
 // adminApiKeyView is the PII-safe view of an API key for admin endpoints.
 // Never includes the full key value — only a prefix.
 type adminApiKeyView struct {
-	ID              int64    `json:"id"`
-	UserID          int64    `json:"userId"`
-	Name            string   `json:"name"`
-	KeyPrefix       string   `json:"keyPrefix"`
-	Enabled         bool     `json:"enabled"`
-	IsExpired       bool     `json:"isExpired"`
-	Scopes          []string `json:"scopes"`
-	ScopedClientIDs []string `json:"scopedClientIds"`
-	ScopedUserID    string   `json:"scopedUserId"`
-	MonthlyLimit       int64    `json:"monthlyLimit"`
-	RequestsThisMonth  int      `json:"requestsThisMonth"`
-	ExpiresAt       string   `json:"expiresAt,omitempty"`
-	CreatedAt       string   `json:"createdAt"`
+	ID                int64    `json:"id"`
+	UserID            int64    `json:"userId"`
+	Name              string   `json:"name"`
+	KeyPrefix         string   `json:"keyPrefix"`
+	Enabled           bool     `json:"enabled"`
+	IsExpired         bool     `json:"isExpired"`
+	Scopes            []string `json:"scopes"`
+	ScopedClientIDs   []string `json:"scopedClientIds"`
+	ScopedUserID      string   `json:"scopedUserId"`
+	MonthlyLimit      int64    `json:"monthlyLimit"`
+	RequestsThisMonth int      `json:"requestsThisMonth"`
+	ExpiresAt         string   `json:"expiresAt,omitempty"`
+	CreatedAt         string   `json:"createdAt"`
 }
 
 func newAdminApiKeyView(k *model.ApiKey) adminApiKeyView {
@@ -36,14 +36,14 @@ func newAdminApiKeyView(k *model.ApiKey) adminApiKeyView {
 		prefix = prefix[:8] + "..."
 	}
 	v := adminApiKeyView{
-		ID:             k.ID,
-		UserID:         k.UserID,
-		Name:           k.Name,
-		KeyPrefix:      prefix,
-		Enabled:        k.Enabled,
-		IsExpired:      k.IsExpired(),
-		Scopes:             k.GetScopes(),
-		RequestsThisMonth:  k.RequestsThisMonth,
+		ID:                k.ID,
+		UserID:            k.UserID,
+		Name:              k.Name,
+		KeyPrefix:         prefix,
+		Enabled:           k.Enabled,
+		IsExpired:         k.IsExpired(),
+		Scopes:            k.GetScopes(),
+		RequestsThisMonth: k.RequestsThisMonth,
 	}
 	if ids := k.GetScopedClientIDs(); ids != nil {
 		v.ScopedClientIDs = ids

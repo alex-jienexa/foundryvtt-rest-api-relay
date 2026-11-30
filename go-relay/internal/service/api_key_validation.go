@@ -14,7 +14,7 @@ import (
 // APIKeyValidationResult holds the result of API key validation.
 type APIKeyValidationResult struct {
 	Valid          bool
-	UserID         int64  // relay DB user ID; 0 if lookup failed
+	UserID         int64 // relay DB user ID; 0 if lookup failed
 	MasterAPIKey   string
 	ScopedClientID string
 	ScopedUserID   string

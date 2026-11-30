@@ -203,9 +203,9 @@ func (b *LooseBool) UnmarshalJSON(data []byte) error {
 // db tags use camelCase to match Sequelize-created SQLite columns.
 // The col() helper maps these to snake_case for PostgreSQL queries.
 type User struct {
-	ID                  int64          `db:"id" json:"id"`
-	Email               string         `db:"email" json:"email"`
-	Password            string         `db:"password" json:"-"`
+	ID       int64  `db:"id" json:"id"`
+	Email    string `db:"email" json:"email"`
+	Password string `db:"password" json:"-"`
 	// APIKey is a TRANSIENT field — never persisted to the DB (db:"-"). It
 	// holds the plaintext master API key only momentarily during the
 	// registration / rotation flows so the response handler can return it to
@@ -213,26 +213,26 @@ type User struct {
 	// is hashed into APIKeyHash and the plaintext value is meaningless to
 	// keep on the struct (but it stays around in memory until the request
 	// goroutine returns).
-	APIKey              string         `db:"-" json:"-"`
+	APIKey string `db:"-" json:"-"`
 	// APIKeyHash is the SHA-256 hex digest of the master API key. This is the
 	// only thing stored in the DB; lookups by API key hash this column.
-	APIKeyHash          sql.NullString `db:"apiKeyHash" json:"-"`
-	RequestsThisMonth   int            `db:"requestsThisMonth" json:"requestsThisMonth"`
-	RequestsToday       int            `db:"requestsToday" json:"requestsToday"`
-	LastRequestDate     *SQLiteTime    `db:"lastRequestDate" json:"-"`
-	StripeCustomerID    sql.NullString `db:"stripeCustomerId" json:"-"`
-	SubscriptionStatus  sql.NullString `db:"subscriptionStatus" json:"subscriptionStatus"`
-	SubscriptionID      sql.NullString `db:"subscriptionId" json:"-"`
-	SubscriptionEndsAt  *SQLiteTime    `db:"subscriptionEndsAt" json:"-"`
-	MaxHeadlessSessions            sql.NullInt64  `db:"maxHeadlessSessions" json:"-"`
-	EmailVerified                  bool           `db:"emailVerified" json:"emailVerified"`
-	VerificationTokenHash          sql.NullString `db:"verificationTokenHash" json:"-"`
-	VerificationTokenExpiresAt     *SQLiteTime    `db:"verificationTokenExpiresAt" json:"-"`
-	Role                           string         `db:"role" json:"role"`
-	Disabled                       bool           `db:"disabled" json:"disabled"`
-	APIKeyRotationRequired         bool           `db:"apiKeyRotationRequired" json:"apiKeyRotationRequired"`
-	CreatedAt                      SQLiteTime     `db:"createdAt" json:"createdAt"`
-	UpdatedAt                      SQLiteTime     `db:"updatedAt" json:"updatedAt"`
+	APIKeyHash                 sql.NullString `db:"apiKeyHash" json:"-"`
+	RequestsThisMonth          int            `db:"requestsThisMonth" json:"requestsThisMonth"`
+	RequestsToday              int            `db:"requestsToday" json:"requestsToday"`
+	LastRequestDate            *SQLiteTime    `db:"lastRequestDate" json:"-"`
+	StripeCustomerID           sql.NullString `db:"stripeCustomerId" json:"-"`
+	SubscriptionStatus         sql.NullString `db:"subscriptionStatus" json:"subscriptionStatus"`
+	SubscriptionID             sql.NullString `db:"subscriptionId" json:"-"`
+	SubscriptionEndsAt         *SQLiteTime    `db:"subscriptionEndsAt" json:"-"`
+	MaxHeadlessSessions        sql.NullInt64  `db:"maxHeadlessSessions" json:"-"`
+	EmailVerified              bool           `db:"emailVerified" json:"emailVerified"`
+	VerificationTokenHash      sql.NullString `db:"verificationTokenHash" json:"-"`
+	VerificationTokenExpiresAt *SQLiteTime    `db:"verificationTokenExpiresAt" json:"-"`
+	Role                       string         `db:"role" json:"role"`
+	Disabled                   bool           `db:"disabled" json:"disabled"`
+	APIKeyRotationRequired     bool           `db:"apiKeyRotationRequired" json:"apiKeyRotationRequired"`
+	CreatedAt                  SQLiteTime     `db:"createdAt" json:"createdAt"`
+	UpdatedAt                  SQLiteTime     `db:"updatedAt" json:"updatedAt"`
 }
 
 // IsAdmin returns true if this user has the admin role.

@@ -6,11 +6,11 @@ import "net/http"
 // to admin dashboard responses.
 //
 // Notes:
-// - 'unsafe-inline' is included for style-src because Svelte components emit
-//   scoped <style> blocks at build time. If a future build uses CSS extraction
-//   and a nonce, that can be tightened.
-// - 'self' is the only allowed origin for scripts/connections — no CDN, no inline scripts.
-// - 'frame-ancestors none' prevents the admin pages being embedded in an iframe.
+//   - 'unsafe-inline' is included for style-src because Svelte components emit
+//     scoped <style> blocks at build time. If a future build uses CSS extraction
+//     and a nonce, that can be tightened.
+//   - 'self' is the only allowed origin for scripts/connections — no CDN, no inline scripts.
+//   - 'frame-ancestors none' prevents the admin pages being embedded in an iframe.
 func AdminCSP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy",

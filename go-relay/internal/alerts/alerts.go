@@ -34,8 +34,8 @@ const (
 	TypeNewIPForToken            = "new_ip_for_token"
 	TypeAccountPasswordChange    = "account_password_change"
 
-	TypeWorldIDCrossAccount      = "world_id_cross_account"
-	TypeRegistrationSpike        = "registration_spike"
+	TypeWorldIDCrossAccount = "world_id_cross_account"
+	TypeRegistrationSpike   = "registration_spike"
 
 	// Alert types — Operations
 	TypeClientDisconnectSpike = "client_disconnect_spike"
@@ -44,9 +44,9 @@ const (
 	TypeStripePaymentFailed   = "stripe_payment_failed"
 
 	// Alert types — Analytics
-	TypeNewUserRegistration      = "new_user_registration"
-	TypeNewSubscription          = "new_subscription"
-	TypeSubscriptionCancelled    = "subscription_cancelled"
+	TypeNewUserRegistration           = "new_user_registration"
+	TypeNewSubscription               = "new_subscription"
+	TypeSubscriptionCancelled         = "subscription_cancelled"
 	TypeUserMonthlyLimitApproach      = "user_monthly_limit_approaching"
 	TypeScopedKeyMonthlyLimitApproach = "scoped_key_monthly_limit_approaching"
 )

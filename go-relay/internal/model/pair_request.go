@@ -20,15 +20,15 @@ const (
 // The module initiates the request without auth; the relay user approves via the web UI;
 // the module polls for the resulting pairing code to complete the connection.
 type PairRequest struct {
-	ID             int64          `db:"id" json:"id"`
-	Code           string         `db:"code" json:"code"`
-	ClientID       string         `db:"clientId" json:"clientId"`
-	WorldID        string         `db:"worldId" json:"worldId"`
-	WorldTitle     string         `db:"worldTitle" json:"worldTitle"`
-	SystemID       string         `db:"systemId" json:"systemId"`
-	SystemTitle    string         `db:"systemTitle" json:"systemTitle"`
-	SystemVersion  string         `db:"systemVersion" json:"systemVersion"`
-	FoundryVersion string         `db:"foundryVersion" json:"foundryVersion"`
+	ID             int64  `db:"id" json:"id"`
+	Code           string `db:"code" json:"code"`
+	ClientID       string `db:"clientId" json:"clientId"`
+	WorldID        string `db:"worldId" json:"worldId"`
+	WorldTitle     string `db:"worldTitle" json:"worldTitle"`
+	SystemID       string `db:"systemId" json:"systemId"`
+	SystemTitle    string `db:"systemTitle" json:"systemTitle"`
+	SystemVersion  string `db:"systemVersion" json:"systemVersion"`
+	FoundryVersion string `db:"foundryVersion" json:"foundryVersion"`
 	// RequestedRemoteScopes and RequestedTargetClients are optional hints from
 	// the module about what cross-world permissions it needs. The approving user
 	// sees these pre-selected but can modify them before approving.

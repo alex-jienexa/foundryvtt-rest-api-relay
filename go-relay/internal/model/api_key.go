@@ -12,23 +12,23 @@ import (
 // ApiKey represents a scoped API key with optional per-client/per-user binding.
 // db tags use camelCase to match Sequelize-created SQLite columns.
 type ApiKey struct {
-	ID                       int64          `db:"id" json:"id"`
-	UserID                   int64          `db:"userId" json:"userId"`
-	Key                      string         `db:"key" json:"key"`
-	KeyHash                  string         `db:"keyHash" json:"-"` // SHA-256 of Key; used for auth lookups so plaintext isn't needed at runtime
-	Name                     string         `db:"name" json:"name"`
-	ScopedClientID           sql.NullString `db:"scopedClientId" json:"scopedClientId"`
-	ScopedUserID             sql.NullString `db:"scopedUserId" json:"scopedUserId"`
-	MonthlyLimit             sql.NullInt64  `db:"monthlyLimit" json:"monthlyLimit"`
-	RequestsThisMonth        int            `db:"requestsThisMonth" json:"requestsThisMonth"`
-	LastResetDate            *SQLiteTime    `db:"lastResetDate" json:"-"`
-	Scopes                   string         `db:"scopes" json:"scopes"`
-	ScopedClientIDs          sql.NullString `db:"scopedClientIds" json:"scopedClientIds"`
-	ScopedUserIDs            sql.NullString `db:"scopedUserIds" json:"scopedUserIds"`
-	ExpiresAt                *SQLiteTime    `db:"expiresAt" json:"expiresAt"`
-	Enabled                  bool           `db:"enabled" json:"enabled"`
-	CreatedAt                SQLiteTime     `db:"createdAt" json:"createdAt"`
-	UpdatedAt                SQLiteTime     `db:"updatedAt" json:"updatedAt"`
+	ID                int64          `db:"id" json:"id"`
+	UserID            int64          `db:"userId" json:"userId"`
+	Key               string         `db:"key" json:"key"`
+	KeyHash           string         `db:"keyHash" json:"-"` // SHA-256 of Key; used for auth lookups so plaintext isn't needed at runtime
+	Name              string         `db:"name" json:"name"`
+	ScopedClientID    sql.NullString `db:"scopedClientId" json:"scopedClientId"`
+	ScopedUserID      sql.NullString `db:"scopedUserId" json:"scopedUserId"`
+	MonthlyLimit      sql.NullInt64  `db:"monthlyLimit" json:"monthlyLimit"`
+	RequestsThisMonth int            `db:"requestsThisMonth" json:"requestsThisMonth"`
+	LastResetDate     *SQLiteTime    `db:"lastResetDate" json:"-"`
+	Scopes            string         `db:"scopes" json:"scopes"`
+	ScopedClientIDs   sql.NullString `db:"scopedClientIds" json:"scopedClientIds"`
+	ScopedUserIDs     sql.NullString `db:"scopedUserIds" json:"scopedUserIds"`
+	ExpiresAt         *SQLiteTime    `db:"expiresAt" json:"expiresAt"`
+	Enabled           bool           `db:"enabled" json:"enabled"`
+	CreatedAt         SQLiteTime     `db:"createdAt" json:"createdAt"`
+	UpdatedAt         SQLiteTime     `db:"updatedAt" json:"updatedAt"`
 }
 
 // IsExpired returns true if the key has an expiration date and it has passed.

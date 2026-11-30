@@ -33,19 +33,19 @@ type ClientAPIConfig struct {
 	TrackUsage              func(apiKey string) (bool, string)
 	// AutoStart attempts to start a headless session for a scoped key with stored credentials.
 	// Args: masterAPIKey, scopedClientID, scopedUserID. Returns the new clientID or empty string.
-	AutoStart      func(masterAPIKey, scopedClientID, scopedUserID string) string
-	SSEManager     SSEManagerInterface
-	InteractiveSessions  *InteractiveSessionManager
+	AutoStart           func(masterAPIKey, scopedClientID, scopedUserID string) string
+	SSEManager          SSEManagerInterface
+	InteractiveSessions *InteractiveSessionManager
 }
 
 // clientWSState tracks the state of a client API WebSocket connection.
 type clientWSState struct {
-	mu               sync.Mutex
-	apiKey           string
-	masterAPIKey     string
-	userID           int64  // relay DB user ID; 0 for connection-token auth or unknown
-	clientID         string
-	scopedUserID     string
+	mu                sync.Mutex
+	apiKey            string
+	masterAPIKey      string
+	userID            int64 // relay DB user ID; 0 for connection-token auth or unknown
+	clientID          string
+	scopedUserID      string
 	conn              *websocket.Conn
 	consumerID        string            // stable identity for interactive session cleanup
 	pendingRequestIDs map[string]string // internalID -> clientRequestID

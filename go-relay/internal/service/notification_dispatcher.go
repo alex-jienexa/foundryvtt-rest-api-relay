@@ -16,14 +16,14 @@ import (
 type NotificationEvent string
 
 const (
-	EventConnect                    NotificationEvent = "connect"
-	EventDisconnect                 NotificationEvent = "disconnect"
-	EventMetadataMismatch           NotificationEvent = "metadata-mismatch"
-	EventSettingsChange             NotificationEvent = "settings-change"
-	EventExecuteJs                  NotificationEvent = "execute-js"
-	EventMacroExecute               NotificationEvent = "macro-execute"
-	EventRateLimit                  NotificationEvent = "rate-limit"
-	EventError                      NotificationEvent = "error"
+	EventConnect          NotificationEvent = "connect"
+	EventDisconnect       NotificationEvent = "disconnect"
+	EventMetadataMismatch NotificationEvent = "metadata-mismatch"
+	EventSettingsChange   NotificationEvent = "settings-change"
+	EventExecuteJs        NotificationEvent = "execute-js"
+	EventMacroExecute     NotificationEvent = "macro-execute"
+	EventRateLimit        NotificationEvent = "rate-limit"
+	EventError            NotificationEvent = "error"
 	// EventRemoteRequest is dispatched (via the batcher, not directly) when
 	// cross-world remote-request activity has been batched over the 5-minute
 	// window. Always-on (same as EventDuplicateConnectionRejected).

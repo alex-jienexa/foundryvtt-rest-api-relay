@@ -23,14 +23,14 @@ import (
 // these account-level settings — the dispatcher routes events to all matching
 // destinations.
 type NotificationSettings struct {
-	ID                       int64          `db:"id" json:"id"`
-	UserID                   int64          `db:"userId" json:"userId"`
-	DiscordWebhookURL        sql.NullString `db:"discordWebhookUrl" json:"discordWebhookUrl"`
-	NotifyEmail              sql.NullString `db:"notifyEmail" json:"notifyEmail"`
-	NotifyOnConnect          bool           `db:"notifyOnConnect" json:"notifyOnConnect"`
-	NotifyOnDisconnect       bool           `db:"notifyOnDisconnect" json:"notifyOnDisconnect"`
-	NotifyOnMetadataMismatch bool           `db:"notifyOnMetadataMismatch" json:"notifyOnMetadataMismatch"`
-	NotifyOnSettingsChange   bool           `db:"notifyOnSettingsChange" json:"notifyOnSettingsChange"`
+	ID                             int64          `db:"id" json:"id"`
+	UserID                         int64          `db:"userId" json:"userId"`
+	DiscordWebhookURL              sql.NullString `db:"discordWebhookUrl" json:"discordWebhookUrl"`
+	NotifyEmail                    sql.NullString `db:"notifyEmail" json:"notifyEmail"`
+	NotifyOnConnect                bool           `db:"notifyOnConnect" json:"notifyOnConnect"`
+	NotifyOnDisconnect             bool           `db:"notifyOnDisconnect" json:"notifyOnDisconnect"`
+	NotifyOnMetadataMismatch       bool           `db:"notifyOnMetadataMismatch" json:"notifyOnMetadataMismatch"`
+	NotifyOnSettingsChange         bool           `db:"notifyOnSettingsChange" json:"notifyOnSettingsChange"`
 	NotifyOnExecuteJs              bool           `db:"notifyOnExecuteJs" json:"notifyOnExecuteJs"`
 	NotifyOnMacroExecute           bool           `db:"notifyOnMacroExecute" json:"notifyOnMacroExecute"`
 	NotifyOnNewClientConnect       bool           `db:"notifyOnNewClientConnect" json:"notifyOnNewClientConnect"`

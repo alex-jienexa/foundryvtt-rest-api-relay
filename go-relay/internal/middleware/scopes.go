@@ -36,7 +36,6 @@ func RequireScope(scope string) func(http.Handler) http.Handler {
 	}
 }
 
-
 // RequireAnyScope returns middleware that accepts any one of the listed scopes.
 // Master-key users (ScopedKey == nil) pass through, matching RequireScope.
 func RequireAnyScope(scopes ...string) func(http.Handler) http.Handler {

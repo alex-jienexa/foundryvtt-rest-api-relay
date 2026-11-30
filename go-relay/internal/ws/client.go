@@ -191,7 +191,7 @@ func (c *Client) ConnectionTokenID() int64 {
 }
 
 // Getters
-func (c *Client) ID() string               { return c.id }
+func (c *Client) ID() string                { return c.id }
 func (c *Client) APIKey() string            { return c.apiKey }
 func (c *Client) IPAddress() string         { return c.ipAddress }
 func (c *Client) WorldID() string           { return c.worldID }

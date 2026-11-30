@@ -37,9 +37,9 @@ var sseForwardClient = &http.Client{
 // RequestForwarder forwards requests to the correct Fly.io instance when a client
 // is connected to a different instance than the one receiving the request.
 type RequestForwarder struct {
-	redis      *config.RedisClient
-	instanceID string
-	appName    string
+	redis        *config.RedisClient
+	instanceID   string
+	appName      string
 	internalPort string
 }
 
