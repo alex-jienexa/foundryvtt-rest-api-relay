@@ -112,7 +112,7 @@ The REST API provides endpoints across these resource groups:
 
 ### Least-privilege chat bridge scopes (Unreleased)
 
-The upcoming chat bridge scopes separate sending from history management:
+The chat bridge scopes separate sending from history management. See the [Discord chat bridge guide](docs/discord-chat-bridge.md) for a complete integration pattern:
 
 - `chat:send` — `POST /chat` only; cannot delete messages or flush chat history.
 - `chat:subscribe` — `GET /chat/subscribe` only; requires a client-scoped and user-scoped key for scoped subscribers. Legacy `events:subscribe` keys remain accepted for compatibility, but scoped keys must also carry client and user bindings. Master keys retain their previous GM-level behavior.

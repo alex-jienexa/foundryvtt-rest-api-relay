@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"math/rand"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/ThreeHats/foundryvtt-rest-api-relay/go-relay/internal/model"
 	"github.com/gorilla/websocket"
 	"github.com/rs/zerolog/log"
 )
@@ -46,6 +48,8 @@ type clientWSState struct {
 	userID            int64 // relay DB user ID; 0 for connection-token auth or unknown
 	clientID          string
 	scopedUserID      string
+	scoped            bool
+	scopes            []string
 	conn              *websocket.Conn
 	consumerID        string            // stable identity for interactive session cleanup
 	pendingRequestIDs map[string]string // internalID -> clientRequestID
@@ -108,6 +112,18 @@ func clientAPIResolveAndValidate(manager *ClientManager, cfg *ClientAPIConfig, t
 	if validation != nil && validation.ScopedClientID != "" {
 		clientID = validation.ScopedClientID
 	}
+	if validation != nil && len(validation.ScopedClientIDs) > 0 && clientID != "" {
+		allowed := false
+		for _, id := range validation.ScopedClientIDs {
+			if id == clientID {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return "", "", "", "", nil, "API key is not scoped to the specified clientId", http.StatusForbidden
+		}
+	}
 
 	// Auto-resolve clientId
 	if clientID == "" {
@@ -133,6 +149,20 @@ func clientAPIResolveAndValidate(manager *ClientManager, cfg *ClientAPIConfig, t
 		}
 	}
 
+	// Enforce multi-client bindings after clientId auto-resolution as well.
+	if validation != nil && len(validation.ScopedClientIDs) > 0 {
+		allowed := false
+		for _, id := range validation.ScopedClientIDs {
+			if id == clientID {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return "", "", "", "", nil, "API key is not scoped to the resolved clientId", http.StatusForbidden
+		}
+	}
+
 	// Verify client exists and belongs to this API key
 	foundryClient := manager.GetClient(clientID)
 	if foundryClient == nil {
@@ -144,22 +174,35 @@ func clientAPIResolveAndValidate(manager *ClientManager, cfg *ClientAPIConfig, t
 		return "", "", "", "", nil, "API key does not match the specified clientId", http.StatusForbidden
 	}
 
+	if validation != nil && len(validation.ScopedUserIDs) > 0 {
+		userID, ok := validation.ScopedUserIDs[clientID]
+		if !ok || userID == "" {
+			return "", "", "", "", nil, "API key is not scoped to a user for this clientId", http.StatusForbidden
+		}
+		scopedUserID = userID
+	}
 	return matchKey, allowedIPs, clientID, scopedUserID, validation, "", 0
 }
 
 // startClientWSPumps sets up the client WS state, sends welcome, and starts ping/read pumps.
-func startClientWSPumps(conn *websocket.Conn, manager *ClientManager, pending *PendingRequests, cfg *ClientAPIConfig, token, matchKey, clientID, scopedUserID string, userID int64) {
+func startClientWSPumps(conn *websocket.Conn, manager *ClientManager, pending *PendingRequests, cfg *ClientAPIConfig, token, matchKey, clientID, scopedUserID string, userID int64, validation *APIKeyValidation) {
+	var scopes []string
+	if validation != nil {
+		scopes = append([]string(nil), validation.Scopes...)
+	}
 	state := &clientWSState{
 		apiKey:            token,
 		masterAPIKey:      matchKey,
 		userID:            userID,
 		clientID:          clientID,
 		scopedUserID:      scopedUserID,
+		scoped:            validation != nil && validation.IsScoped,
 		conn:              conn,
 		consumerID:        randomStr(8),
 		pendingRequestIDs: make(map[string]string),
 		done:              make(chan struct{}),
 		semaphore:         make(chan struct{}, 100),
+		scopes:            scopes,
 	}
 
 	kp := token
@@ -308,7 +351,7 @@ func HandleClientAPIConnection(manager *ClientManager, pending *PendingRequests,
 		}
 
 		conn.SetReadDeadline(time.Time{})
-		startClientWSPumps(conn, manager, pending, cfg, token, matchKey, resolvedClientID, scopedUserID, userID)
+		startClientWSPumps(conn, manager, pending, cfg, token, matchKey, resolvedClientID, scopedUserID, userID, validation)
 	}
 }
 
@@ -338,6 +381,12 @@ func handleClientWSMessage(state *clientWSState, manager *ClientManager, pending
 	}
 
 	// Interactive session messages
+	if strings.HasPrefix(msgType, "interactive-session-") || msgType == "interactive-input" {
+		if !clientWSHasAnyScope(state, model.ScopeSessionManage) {
+			sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": "Insufficient scope: session:manage", "requestId": requestID})
+			return
+		}
+	}
 	if msgType == "interactive-session-start" {
 		handleInteractiveSessionStart(state, manager, cfg, msg)
 		return
@@ -358,6 +407,11 @@ func handleClientWSMessage(state *clientWSState, manager *ClientManager, pending
 			"error":     fmt.Sprintf("Unknown message type: %q", msgType),
 			"requestId": requestID,
 		})
+		return
+	}
+
+	if required, ok := clientWSRequiredScope(msgType); state.scoped && (!ok || !clientWSHasAnyScope(state, required...)) {
+		sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": "Insufficient or unmapped scope for WebSocket action: " + msgType, "requestId": requestID})
 		return
 	}
 
@@ -487,6 +541,86 @@ func handleClientWSMessage(state *clientWSState, manager *ClientManager, pending
 	}()
 }
 
+// clientWSHasAnyScope preserves unrestricted access for master and connection tokens.
+// Scoped keys must explicitly carry at least one of the requested permissions.
+func clientWSHasAnyScope(state *clientWSState, required ...string) bool {
+	if state == nil || !state.scoped {
+		return true
+	}
+	for _, want := range required {
+		for _, got := range state.scopes {
+			if got == want {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// clientWSRequiredScope maps each supported consumer WebSocket action to its
+// API-key permission. Unknown actions are denied for scoped keys.
+func clientWSRequiredScope(action string) ([]string, bool) {
+	switch action {
+	case "chat-send":
+		return []string{model.ScopeChatSend, model.ScopeChatWrite}, true
+	case "chat-delete", "chat-flush":
+		return []string{model.ScopeChatWrite}, true
+	case "entity", "get-actor-details", "select", "selected":
+		return []string{model.ScopeEntityRead}, true
+	case "contents", "structure", "get-folder":
+		return []string{model.ScopeStructureRead}, true
+	case "create-folder", "delete-folder":
+		return []string{model.ScopeStructureWrite}, true
+	case "players":
+		return []string{model.ScopeEntityRead}, true
+	case "get-users", "get-user":
+		return []string{model.ScopeUserRead}, true
+	case "create-user", "update-user", "delete-user":
+		return []string{model.ScopeUserWrite}, true
+	case "get-effects", "get-status-effects":
+		return []string{model.ScopeEffectsRead}, true
+	case "add-effect", "remove-effect":
+		return []string{model.ScopeEffectsWrite}, true
+	case "get-concentration", "break-concentration", "concentration-save",
+		"modify-item-charges", "use-ability", "use-feature", "use-spell", "use-item",
+		"short-rest", "long-rest", "skill-check", "ability-save", "ability-check",
+		"death-save", "modify-experience", "add-item", "remove-item", "prepare-spell",
+		"equip-item", "attune-item", "transfer-currency", "modify-currency":
+		return []string{model.ScopeDnd5e}, true
+	case "get-canvas-documents", "measure-distance":
+		return []string{model.ScopeCanvasRead}, true
+	case "create-canvas-document", "update-canvas-document", "delete-canvas-document", "move-token":
+		return []string{model.ScopeCanvasWrite}, true
+	case "sheet-screenshot":
+		return []string{model.ScopeSheetRead}, true
+	case "scene-screenshot", "scene-raw-image":
+		return []string{model.ScopeSceneRead}, true
+	case "file-system", "download-file":
+		return []string{model.ScopeFileRead}, true
+	case "upload-file":
+		return []string{model.ScopeFileWrite}, true
+	case "get-playlists", "playlist-play", "playlist-stop", "playlist-next", "playlist-volume", "play-sound", "stop-sound":
+		return []string{model.ScopePlaylistControl}, true
+	}
+	scope, ok := model.ScopeForAction(action)
+	if !ok {
+		return nil, false
+	}
+	return []string{scope}, true
+}
+
+// clientWSEventSubscriptionAllowed checks event permissions for the consumer WS API.
+// The current WS chat event adapter does not apply the user filter, so scoped
+// keys must use the user-filtered REST SSE endpoint instead.
+func clientWSEventSubscriptionAllowed(state *clientWSState, channel string) bool {
+	if state == nil || !state.scoped {
+		return true
+	}
+	if channel == "chat-events" {
+		return false
+	}
+	return clientWSHasAnyScope(state, model.ScopeEventsSubscribe)
+}
 func handleWSSubscribe(state *clientWSState, manager *ClientManager, msg map[string]interface{}, cfg *ClientAPIConfig) {
 	requestID, _ := msg["requestId"].(string)
 	channel, _ := msg["channel"].(string)
@@ -494,6 +628,14 @@ func handleWSSubscribe(state *clientWSState, manager *ClientManager, msg map[str
 	validChannels := map[string]bool{
 		"chat-events": true, "roll-events": true,
 		"hooks": true, "combat-events": true, "actor-events": true, "scene-events": true,
+	}
+	if !clientWSEventSubscriptionAllowed(state, channel) {
+		reason := "Insufficient scope: events:subscribe"
+		if channel == "chat-events" {
+			reason = "Scoped keys must use GET /chat/subscribe for user-filtered chat events"
+		}
+		sendWSJSON(state.conn, map[string]interface{}{"type": "error", "error": reason, "requestId": requestID})
+		return
 	}
 	if !validChannels[channel] {
 		sendWSJSON(state.conn, map[string]interface{}{
