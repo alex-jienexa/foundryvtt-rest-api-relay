@@ -8,8 +8,11 @@ func chatEventVisibleToUser(data map[string]interface{}, userID string) bool {
 	if userID == "" {
 		return true
 	}
-	if blind, ok := data["blind"].(bool); ok && blind {
-		return false
+	if rawBlind, exists := data["blind"]; exists {
+		blind, ok := rawBlind.(bool)
+		if !ok || blind {
+			return false
+		}
 	}
 	rawWhisper, exists := data["whisper"]
 	if !exists || rawWhisper == nil {
