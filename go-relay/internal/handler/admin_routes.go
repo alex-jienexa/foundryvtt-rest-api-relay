@@ -15,13 +15,13 @@ import (
 
 // AdminDeps holds the dependencies needed by the admin router.
 type AdminDeps struct {
-	DB              *database.DB
-	Cfg             *config.Config
-	ClientManager   *ws.ClientManager
-	PendingReqs     *ws.PendingRequests
-	Headless        *worker.HeadlessManager
-	Redis           *config.RedisClient
-	Version         string
+	DB               *database.DB
+	Cfg              *config.Config
+	ClientManager    *ws.ClientManager
+	PendingReqs      *ws.PendingRequests
+	Headless         *worker.HeadlessManager
+	Redis            *config.RedisClient
+	Version          string
 	AdminPageHandler http.HandlerFunc // serves public-dist/admin/index.html at GET /admin
 }
 

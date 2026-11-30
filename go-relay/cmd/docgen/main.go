@@ -117,8 +117,8 @@ func main() {
 	sheetRoutes := parseManualHandlers(sheetSrc)
 	fsRoutes := parseManualHandlers(fsSrc)
 	sessionRoutes := parseManualHandlers(sessionSrc)
-	sseRoutes := parseManualHandlers(routesSrc)      // SSE handlers are in routes.go
-	entityManual := parseManualHandlers(entitySrc)    // clientsHandler is in entity.go
+	sseRoutes := parseManualHandlers(routesSrc)    // SSE handlers are in routes.go
+	entityManual := parseManualHandlers(entitySrc) // clientsHandler is in entity.go
 	sceneImageManual := parseManualHandlers(sceneImageSrc)
 
 	// Build a map of manual handler func name -> routeInfo
@@ -987,15 +987,15 @@ func parseDnd5eForLoop(src string, helperParams map[string]paramDef, pkgParams m
 		}
 
 		ri := routeInfo{
-			Method:   "POST",
-			Path:     path,
-			Summary:  summary,
+			Method:      "POST",
+			Path:        path,
+			Summary:     summary,
 			Description: desc,
-			Tag:      "Dnd5e",
-			Returns:  "Result of the " + strings.ReplaceAll(reqType, "-", " ") + " operation",
-			MsgType:  reqType,
-			Required: []paramDef{actorUuid},
-			Optional: abilityParams,
+			Tag:         "Dnd5e",
+			Returns:     "Result of the " + strings.ReplaceAll(reqType, "-", " ") + " operation",
+			MsgType:     reqType,
+			Required:    []paramDef{actorUuid},
+			Optional:    abilityParams,
 		}
 		routes = append(routes, ri)
 	}
@@ -1339,11 +1339,11 @@ func buildOpenAPIPaths(routes []routeInfo) map[string]interface{} {
 					in = "path"
 				}
 				param := map[string]interface{}{
-					"name":     p.Name,
-					"in":       in,
-					"required": p.Required,
+					"name":        p.Name,
+					"in":          in,
+					"required":    p.Required,
 					"description": p.Description,
-					"schema":   map[string]string{"type": openAPIType(p.Type)},
+					"schema":      map[string]string{"type": openAPIType(p.Type)},
 				}
 				params = append(params, param)
 				break // only add once per param

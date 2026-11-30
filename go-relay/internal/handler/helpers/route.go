@@ -46,16 +46,16 @@ type RequestContext struct {
 
 // ScopedKeyInfo holds scoped key details from auth middleware.
 type ScopedKeyInfo struct {
-	ID              int64
-	KeyPrefix       string            // first 8 chars of the raw key, safe to log
-	ScopedClientID  string            // single allowed client; use ScopedClientIDs for multiple
-	ScopedClientIDs []string          // multi-client scoping
-	ScopedUserID    string            // userId applied to all clients; use ScopedUserIDs for per-client
-	ScopedUserIDs   map[string]string // per-client userId: clientId → userId
-	Scopes          []string          // parsed scope list (nil = no scopes, deny all)
-	MonthlyLimit      int64           // 0 when MonthlyLimitSet is false
-	MonthlyLimitSet   bool            // true if this key has a MonthlyLimit configured
-	RequestsThisMonth int             // snapshot from auth time; used for approach alerts
+	ID                int64
+	KeyPrefix         string            // first 8 chars of the raw key, safe to log
+	ScopedClientID    string            // single allowed client; use ScopedClientIDs for multiple
+	ScopedClientIDs   []string          // multi-client scoping
+	ScopedUserID      string            // userId applied to all clients; use ScopedUserIDs for per-client
+	ScopedUserIDs     map[string]string // per-client userId: clientId → userId
+	Scopes            []string          // parsed scope list (nil = no scopes, deny all)
+	MonthlyLimit      int64             // 0 when MonthlyLimitSet is false
+	MonthlyLimitSet   bool              // true if this key has a MonthlyLimit configured
+	RequestsThisMonth int               // snapshot from auth time; used for approach alerts
 }
 
 // HasScope returns true if this scoped key has the given scope.

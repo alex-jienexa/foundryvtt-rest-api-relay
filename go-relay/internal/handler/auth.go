@@ -832,14 +832,14 @@ a{display:inline-block;margin-top:16px;padding:10px 24px;background:%s;color:#ff
 		var scopedKeysExport []map[string]interface{}
 		for _, k := range keys {
 			scopedKeysExport = append(scopedKeysExport, map[string]interface{}{
-				"id":                    k.ID,
-				"name":                  k.Name,
-				"scopedClientId":        k.ScopedClientID.String,
-				"scopedUserId":          k.ScopedUserID.String,
-				"monthlyLimit":          k.MonthlyLimit.Int64,
-				"expiresAt":             k.ExpiresAt,
-				"enabled":               k.Enabled,
-				"createdAt":             k.CreatedAt,
+				"id":             k.ID,
+				"name":           k.Name,
+				"scopedClientId": k.ScopedClientID.String,
+				"scopedUserId":   k.ScopedUserID.String,
+				"monthlyLimit":   k.MonthlyLimit.Int64,
+				"expiresAt":      k.ExpiresAt,
+				"enabled":        k.Enabled,
+				"createdAt":      k.CreatedAt,
 			})
 		}
 		if scopedKeysExport == nil {
@@ -1089,18 +1089,18 @@ a{display:inline-block;margin-top:16px;padding:10px 24px;background:%s;color:#ff
 
 			// Return full key (only shown on creation)
 			helpers.WriteJSONUnsanitized(w, http.StatusCreated, map[string]interface{}{
-				"id":                    key.ID,
-				"key":                   key.Key,
-				"name":                  key.Name,
-				"scopes":                key.GetScopes(),
-				"scopedClientId":        key.ScopedClientID.String,
-				"scopedClientIds":       key.GetScopedClientIDs(),
-				"scopedUserId":          key.ScopedUserID.String,
-				"scopedUserIds":         key.GetScopedUserIDs(),
-				"monthlyLimit":          key.MonthlyLimit.Int64,
-				"expiresAt":             key.ExpiresAt,
-				"enabled":               true,
-				"createdAt":             key.CreatedAt,
+				"id":              key.ID,
+				"key":             key.Key,
+				"name":            key.Name,
+				"scopes":          key.GetScopes(),
+				"scopedClientId":  key.ScopedClientID.String,
+				"scopedClientIds": key.GetScopedClientIDs(),
+				"scopedUserId":    key.ScopedUserID.String,
+				"scopedUserIds":   key.GetScopedUserIDs(),
+				"monthlyLimit":    key.MonthlyLimit.Int64,
+				"expiresAt":       key.ExpiresAt,
+				"enabled":         true,
+				"createdAt":       key.CreatedAt,
 			})
 		})
 
@@ -1126,21 +1126,21 @@ a{display:inline-block;margin-top:16px;padding:10px 24px;background:%s;color:#ff
 					masked = k.Key[:8] + "..."
 				}
 				result = append(result, map[string]interface{}{
-					"id":                    k.ID,
-					"key":                   masked,
-					"name":                  k.Name,
-					"scopes":                k.GetScopes(),
-					"scopedClientId":        k.ScopedClientID.String,
-					"scopedClientIds":       k.GetScopedClientIDs(),
-					"scopedUserId":          k.ScopedUserID.String,
-					"scopedUserIds":         k.GetScopedUserIDs(),
-					"monthlyLimit":          k.MonthlyLimit.Int64,
-					"requestsThisMonth":     k.RequestsThisMonth,
-					"expiresAt":             k.ExpiresAt,
-					"isExpired":             k.IsExpired(),
-					"enabled":               k.Enabled,
-					"createdAt":             k.CreatedAt,
-					"updatedAt":             k.UpdatedAt,
+					"id":                k.ID,
+					"key":               masked,
+					"name":              k.Name,
+					"scopes":            k.GetScopes(),
+					"scopedClientId":    k.ScopedClientID.String,
+					"scopedClientIds":   k.GetScopedClientIDs(),
+					"scopedUserId":      k.ScopedUserID.String,
+					"scopedUserIds":     k.GetScopedUserIDs(),
+					"monthlyLimit":      k.MonthlyLimit.Int64,
+					"requestsThisMonth": k.RequestsThisMonth,
+					"expiresAt":         k.ExpiresAt,
+					"isExpired":         k.IsExpired(),
+					"enabled":           k.Enabled,
+					"createdAt":         k.CreatedAt,
+					"updatedAt":         k.UpdatedAt,
 				})
 			}
 			if result == nil {
@@ -1282,7 +1282,7 @@ a{display:inline-block;margin-top:16px;padding:10px 24px;background:%s;color:#ff
 				"scopes": key.GetScopes(), "scopedClientIds": key.GetScopedClientIDs(),
 				"scopedClientId": key.ScopedClientID.String, "scopedUserId": key.ScopedUserID.String,
 				"scopedUserIds": key.GetScopedUserIDs(),
-				"monthlyLimit": key.MonthlyLimit.Int64, "expiresAt": key.ExpiresAt,
+				"monthlyLimit":  key.MonthlyLimit.Int64, "expiresAt": key.ExpiresAt,
 				"enabled": key.Enabled, "updatedAt": key.UpdatedAt,
 			})
 		})

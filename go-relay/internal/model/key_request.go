@@ -18,23 +18,23 @@ const (
 
 // KeyRequest represents a third-party application's request for an API key.
 type KeyRequest struct {
-	ID                  int64          `db:"id" json:"id"`
-	Code                string         `db:"code" json:"code"`
-	AppName             string         `db:"appName" json:"appName"`
-	AppDescription      string         `db:"appDescription" json:"appDescription"`
-	AppURL              sql.NullString `db:"appUrl" json:"appUrl"`
-	RequestedScopes     string         `db:"requestedScopes" json:"requestedScopes"`
-	RequestedClientIDs  string         `db:"requestedClientIds" json:"requestedClientIds"`
-	CallbackURL         sql.NullString `db:"callbackUrl" json:"callbackUrl"`
+	ID                    int64          `db:"id" json:"id"`
+	Code                  string         `db:"code" json:"code"`
+	AppName               string         `db:"appName" json:"appName"`
+	AppDescription        string         `db:"appDescription" json:"appDescription"`
+	AppURL                sql.NullString `db:"appUrl" json:"appUrl"`
+	RequestedScopes       string         `db:"requestedScopes" json:"requestedScopes"`
+	RequestedClientIDs    string         `db:"requestedClientIds" json:"requestedClientIds"`
+	CallbackURL           sql.NullString `db:"callbackUrl" json:"callbackUrl"`
 	SuggestedMonthlyLimit sql.NullInt64  `db:"suggestedMonthlyLimit" json:"suggestedMonthlyLimit"`
-	SuggestedExpiry     sql.NullString `db:"suggestedExpiry" json:"suggestedExpiry"`
-	Status              string         `db:"status" json:"status"`
-	ApprovedKeyID       sql.NullInt64  `db:"approvedKeyId" json:"approvedKeyId"`
-	ApprovedByID        sql.NullInt64  `db:"approvedById" json:"approvedById"`
-	ExchangeCode        sql.NullString `db:"exchangeCode" json:"exchangeCode"`
-	ExpiresAt           SQLiteTime     `db:"expiresAt" json:"expiresAt"`
-	CreatedAt           SQLiteTime     `db:"createdAt" json:"createdAt"`
-	UpdatedAt           SQLiteTime     `db:"updatedAt" json:"updatedAt"`
+	SuggestedExpiry       sql.NullString `db:"suggestedExpiry" json:"suggestedExpiry"`
+	Status                string         `db:"status" json:"status"`
+	ApprovedKeyID         sql.NullInt64  `db:"approvedKeyId" json:"approvedKeyId"`
+	ApprovedByID          sql.NullInt64  `db:"approvedById" json:"approvedById"`
+	ExchangeCode          sql.NullString `db:"exchangeCode" json:"exchangeCode"`
+	ExpiresAt             SQLiteTime     `db:"expiresAt" json:"expiresAt"`
+	CreatedAt             SQLiteTime     `db:"createdAt" json:"createdAt"`
+	UpdatedAt             SQLiteTime     `db:"updatedAt" json:"updatedAt"`
 }
 
 // KeyRequestStore defines operations on key requests.

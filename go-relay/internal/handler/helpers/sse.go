@@ -21,10 +21,10 @@ type SSEConnection struct {
 
 // SSEFilters holds filter criteria for chat event SSE streams.
 type SSEFilters struct {
-	Speaker    string
-	Type       *int
+	Speaker     string
+	Type        *int
 	WhisperOnly bool
-	UserID     string
+	UserID      string
 }
 
 // RollSSEConnection represents a Server-Sent Events connection for roll events.
@@ -93,14 +93,14 @@ type SceneSSEConnection struct {
 
 // SSEManager manages all SSE and WS event connections.
 type SSEManager struct {
-	mu              sync.RWMutex
-	chatSSE         map[string][]*SSEConnection        // clientID -> connections
-	rollSSE         map[string][]*RollSSEConnection     // clientID -> connections
-	wsEvents        map[string][]*WSEventConnection     // clientID -> connections
-	genericSSE      map[string][]*GenericSSEConnection  // clientID -> connections
-	combatSSE       map[string][]*CombatSSEConnection   // clientID -> connections
-	actorSSE        map[string][]*ActorSSEConnection    // clientID -> connections
-	sceneSSE        map[string][]*SceneSSEConnection    // clientID -> connections
+	mu         sync.RWMutex
+	chatSSE    map[string][]*SSEConnection        // clientID -> connections
+	rollSSE    map[string][]*RollSSEConnection    // clientID -> connections
+	wsEvents   map[string][]*WSEventConnection    // clientID -> connections
+	genericSSE map[string][]*GenericSSEConnection // clientID -> connections
+	combatSSE  map[string][]*CombatSSEConnection  // clientID -> connections
+	actorSSE   map[string][]*ActorSSEConnection   // clientID -> connections
+	sceneSSE   map[string][]*SceneSSEConnection   // clientID -> connections
 
 	// cancelMu protects sseCancel. cancelSeq is a monotonic ID generator.
 	cancelMu  sync.Mutex

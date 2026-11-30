@@ -35,9 +35,9 @@ func AdminAlertsRouter(db *database.DB) chi.Router {
 		alerts.TypeHeadlessSessionFlood:  true,
 		alerts.TypeStripePaymentFailed:   true,
 		// Analytics
-		alerts.TypeNewUserRegistration:      true,
-		alerts.TypeNewSubscription:          true,
-		alerts.TypeSubscriptionCancelled:    true,
+		alerts.TypeNewUserRegistration:           true,
+		alerts.TypeNewSubscription:               true,
+		alerts.TypeSubscriptionCancelled:         true,
 		alerts.TypeUserMonthlyLimitApproach:      true,
 		alerts.TypeScopedKeyMonthlyLimitApproach: true,
 	}

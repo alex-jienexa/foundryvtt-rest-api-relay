@@ -308,7 +308,6 @@ func AdminTestRunnerRouter(db *database.DB, cfg *config.Config) chi.Router {
 		}
 	})
 
-
 	// POST /admin/api/tests/run/{id}/cancel
 	r.Post("/run/{id}/cancel", func(w http.ResponseWriter, req *http.Request) {
 		id := chi.URLParam(req, "id")

@@ -23,13 +23,13 @@ type RawMessageHandler func(client *Client, message map[string]interface{}, rawB
 
 // ClientManager manages all connected Foundry clients.
 type ClientManager struct {
-	mu              sync.RWMutex
-	clients         map[string]*Client           // clientID -> Client
-	tokenGroups     map[string]map[string]bool    // apiKey -> set of clientIDs
+	mu                 sync.RWMutex
+	clients            map[string]*Client             // clientID -> Client
+	tokenGroups        map[string]map[string]bool     // apiKey -> set of clientIDs
 	messageHandlers    map[string][]MessageHandler    // messageType -> handlers
 	rawMessageHandlers map[string][]RawMessageHandler // messageType -> raw handlers
-	redis           *config.RedisClient
-	instanceID      string
+	redis              *config.RedisClient
+	instanceID         string
 	// OnClientRemoved is called when a client disconnects. Set by server after init.
 	// Receives clientID and the API key the client was registered under.
 	OnClientRemoved func(clientID, apiKey string)
@@ -75,8 +75,8 @@ func NewClientManager(redis *config.RedisClient, instanceID string) *ClientManag
 		tokenGroups:        make(map[string]map[string]bool),
 		messageHandlers:    make(map[string][]MessageHandler),
 		rawMessageHandlers: make(map[string][]RawMessageHandler),
-		redis:           redis,
-		instanceID:      instanceID,
+		redis:              redis,
+		instanceID:         instanceID,
 	}
 }
 
@@ -804,7 +804,7 @@ func (m *ClientManager) HandleIncomingMessageFast(clientID string, msgType strin
 	if len(rawHandlers) > 0 {
 		// Fast extract requestId for raw handlers
 		var partialMsg struct {
-			RequestID string `json:"requestId"`
+			RequestID string  `json:"requestId"`
 			Error     *string `json:"error"`
 		}
 		json.Unmarshal(rawBytes, &partialMsg) // Partial parse — only extracts 2 fields

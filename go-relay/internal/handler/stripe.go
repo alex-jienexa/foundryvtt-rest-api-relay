@@ -498,4 +498,3 @@ func handlePaymentFailed(db *database.DB, event stripe.Event) bool {
 	}
 	return true
 }
-

@@ -288,7 +288,6 @@ func mustJSON(v interface{}) string {
 	return string(b)
 }
 
-
 func resolveSSEUserID(r *http.Request, clientID string) (string, bool) {
 	requestedUserID := r.URL.Query().Get("userId")
 	reqCtx := helpers.GetRequestContext(r)
@@ -320,7 +319,6 @@ func resolveSSEUserID(r *http.Request, clientID string) (string, bool) {
 	}
 	return scopedUserID, true
 }
-
 
 func hasSSEChatScopes(reqCtx *helpers.RequestContext, clientID string) bool {
 	if reqCtx == nil || reqCtx.ScopedKey == nil {

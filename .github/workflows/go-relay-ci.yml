@@ -1,0 +1,72 @@
+name: Go Relay CI
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "go-relay/**"
+      - ".github/workflows/go-relay-ci.yml"
+  pull_request:
+    paths:
+      - "go-relay/**"
+      - ".github/workflows/go-relay-ci.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Test Go relay
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go-relay
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go-relay/go.mod
+          cache: true
+          cache-dependency-path: go-relay/go.sum
+
+      - name: Format all Go files
+        run: |
+          files="$(gofmt -l .)"
+          if [ -z "$files" ]; then
+            echo "All Go files are already gofmt-formatted."
+            exit 0
+          fi
+
+          echo "Formatting Go files:"
+          echo "$files"
+          gofmt -w $files
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u -- '*.go'
+          git commit -m "style(go): format all Go files"
+          git push origin "HEAD:${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+
+      - name: Verify formatting
+        run: |
+          files="$(gofmt -l .)"
+          if [ -n "$files" ]; then
+            echo "The following Go files are not gofmt-formatted:"
+            echo "$files"
+            exit 1
+          fi
+
+      - name: Run tests
+        run: go test ./...
+
+      - name: Run race-enabled tests
+        run: go test -race ./...
+
+      - name: Build
+        run: go build ./...

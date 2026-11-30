@@ -37,14 +37,14 @@ type ConnectionToken struct {
 	RemoteRequestsPerHour int `db:"remoteRequestsPerHour" json:"remoteRequestsPerHour"`
 	// ClientID links this token to the KnownClient (world) it was paired for.
 	// Empty for tokens created before this field was added.
-	ClientID   string         `db:"clientId" json:"clientId"`
+	ClientID string `db:"clientId" json:"clientId"`
 	// Source identifies who minted the token: "dashboard" (TokenSourceDashboard)
 	// for normal pair flow, "headless" (TokenSourceHeadless) for relay-managed
 	// per-session tokens for ChromeDP instances.
-	Source     string         `db:"source" json:"source"`
-	LastUsedAt *SQLiteTime    `db:"lastUsedAt" json:"lastUsedAt"`
-	CreatedAt  SQLiteTime     `db:"createdAt" json:"createdAt"`
-	UpdatedAt  SQLiteTime     `db:"updatedAt" json:"updatedAt"`
+	Source     string      `db:"source" json:"source"`
+	LastUsedAt *SQLiteTime `db:"lastUsedAt" json:"lastUsedAt"`
+	CreatedAt  SQLiteTime  `db:"createdAt" json:"createdAt"`
+	UpdatedAt  SQLiteTime  `db:"updatedAt" json:"updatedAt"`
 }
 
 // GetAllowedTargets returns the parsed list of clientIds this token can target.

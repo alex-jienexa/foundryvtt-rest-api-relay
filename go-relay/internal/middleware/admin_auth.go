@@ -20,7 +20,7 @@ import (
 const (
 	// AdminCookieNameSecure is used when serving over HTTPS (production).
 	// The __Host- prefix gives browsers extra guarantees but requires Secure=true and Path=/.
-	AdminCookieNameSecure   = "__Host-admin_token"
+	AdminCookieNameSecure = "__Host-admin_token"
 	// AdminCookieNameInsecure is used in development (HTTP). The __Host- prefix
 	// is silently rejected by browsers when Secure is false, so we use a plain name.
 	AdminCookieNameInsecure = "admin_token"

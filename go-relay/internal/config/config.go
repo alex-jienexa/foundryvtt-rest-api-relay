@@ -85,7 +85,7 @@ type Config struct {
 	AdminInternalPort          int    // if >0, serve admin on this internal port (Fly private network)
 	AdminSessionMaxHours       int
 	AdminAuditLogRetentionDays int
-	AdminSecureCookies         bool   // env: ADMIN_SECURE_COOKIES; enables Secure flag + __Host- prefix (requires HTTPS)
+	AdminSecureCookies         bool // env: ADMIN_SECURE_COOKIES; enables Secure flag + __Host- prefix (requires HTTPS)
 
 	// Log retention (days)
 	ConnectionLogRetentionDays    int // env: CONNECTION_LOG_RETENTION_DAYS, default 90
