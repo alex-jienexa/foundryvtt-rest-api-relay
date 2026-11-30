@@ -950,7 +950,11 @@ func (s *Server) fanoutChatEvent(clientID string, data map[string]interface{}) {
 	// Fan out to SSE connections — each write in its own goroutine so a
 	// slow subscriber doesn't block delivery to other subscribers.
 	for _, conn := range s.SSEManager.GetChatSSE(clientID) {
-		// Apply filters
+		// Apply user visibility before any optional content filters. Scoped
+		// subscribers fail closed when whisper metadata is missing or malformed.
+		if !chatEventVisibleToUser(data, conn.Filters.UserID) {
+			continue
+		}
 		if conn.Filters.Speaker != "" {
 			if speaker, ok := data["speaker"].(string); ok && speaker != conn.Filters.Speaker {
 				continue
@@ -977,6 +981,9 @@ func (s *Server) fanoutChatEvent(clientID string, data map[string]interface{}) {
 	// Fan out to WS event connections
 	for _, conn := range s.SSEManager.GetWSEvents(clientID) {
 		if conn.Channel != "chat-events" {
+			continue
+		}
+		if !chatEventVisibleToUser(data, conn.Filters.UserID) {
 			continue
 		}
 		if conn.Filters.Speaker != "" {
