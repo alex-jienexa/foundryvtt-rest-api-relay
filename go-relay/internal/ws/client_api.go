@@ -184,7 +184,12 @@ func startClientWSPumps(conn *websocket.Conn, manager *ClientManager, pending *P
 		pendingRequestIDs: make(map[string]string),
 		done:              make(chan struct{}),
 		semaphore:         make(chan struct{}, 100),
-		scopes:            func() []string { if validation == nil { return nil }; return append([]string(nil), validation.Scopes...) }(),
+		scopes: func() []string {
+			if validation == nil {
+				return nil
+			}
+			return append([]string(nil), validation.Scopes...)
+		}(),
 	}
 
 	kp := token
