@@ -186,6 +186,10 @@ func clientAPIResolveAndValidate(manager *ClientManager, cfg *ClientAPIConfig, t
 
 // startClientWSPumps sets up the client WS state, sends welcome, and starts ping/read pumps.
 func startClientWSPumps(conn *websocket.Conn, manager *ClientManager, pending *PendingRequests, cfg *ClientAPIConfig, token, matchKey, clientID, scopedUserID string, userID int64, validation *APIKeyValidation) {
+	var scopes []string
+	if validation != nil {
+		scopes = append([]string(nil), validation.Scopes...)
+	}
 	state := &clientWSState{
 		apiKey:            token,
 		masterAPIKey:      matchKey,
@@ -198,12 +202,7 @@ func startClientWSPumps(conn *websocket.Conn, manager *ClientManager, pending *P
 		pendingRequestIDs: make(map[string]string),
 		done:              make(chan struct{}),
 		semaphore:         make(chan struct{}, 100),
-		scopes: func() []string {
-			if validation == nil {
-				return nil
-			}
-			return append([]string(nil), validation.Scopes...)
-		}(),
+		scopes:            scopes,
 	}
 
 	kp := token
