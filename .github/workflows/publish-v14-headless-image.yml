@@ -1,13 +1,6 @@
 name: Publish v14 headless image
 
 on:
-  workflow_dispatch:
-    inputs:
-      source_ref:
-        description: Branch, tag, or commit SHA to build
-        required: true
-        default: 5f717638001035ea26888562cc40ba2867df4b38
-        type: string
   push:
     branches:
       - fix/foundry-v14-headless-auth
@@ -22,30 +15,30 @@ on:
       - "go-relay/Dockerfile"
       - ".dockerignore"
       - ".github/workflows/publish-v14-headless-image.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
 
 concurrency:
-  group: publish-v14-headless-${{ github.event_name == 'workflow_dispatch' && inputs.source_ref || github.sha }}
+  group: publish-v14-headless-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out requested source
+      - name: Check out source revision
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.source_ref || github.sha }}
+          ref: ${{ github.sha }}
 
       - name: Resolve source revision
         id: source
         shell: bash
         run: |
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "short_sha=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Go
         uses: actions/setup-go@v5
