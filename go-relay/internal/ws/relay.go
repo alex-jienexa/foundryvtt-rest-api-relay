@@ -141,11 +141,11 @@ func isIPAllowed(remoteAddr, allowedIPs string) bool {
 
 // APIKeyValidation holds the result of API key validation.
 type APIKeyValidation struct {
-	Valid          bool
-	UserID         int64 // relay DB user ID; 0 if unknown (e.g. connection token auth)
-	MasterAPIKey   string
-	ScopedClientID string
-	ScopedUserID   string
+	Valid           bool
+	UserID          int64 // relay DB user ID; 0 if unknown (e.g. connection token auth)
+	MasterAPIKey    string
+	ScopedClientID  string
+	ScopedUserID    string
 	ScopedClientIDs []string
 	ScopedUserIDs   map[string]string
 	Scopes          []string

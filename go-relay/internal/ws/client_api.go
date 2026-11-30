@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"math/rand"
 	"net/http"
-	"sync"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ThreeHats/foundryvtt-rest-api-relay/go-relay/internal/model"
