@@ -61,7 +61,7 @@ func sseSubscribeHandler(w http.ResponseWriter, r *http.Request, mgr *ws.ClientM
 		helpers.WriteError(w, http.StatusForbidden, "Requested client or user is outside the scoped API key")
 		return
 	}
-	if eventType == "chat" && !hasSSEChatScopes(reqCtx, clientID) {
+	if eventType == "chat" && reqCtx != nil && reqCtx.ScopedKey != nil && !hasSSEChatScopes(reqCtx, clientID) {
 		helpers.WriteError(w, http.StatusForbidden, "Chat subscriptions require an API key scoped to one client and one non-GM user")
 		return
 	}
