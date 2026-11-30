@@ -149,6 +149,20 @@ func clientAPIResolveAndValidate(manager *ClientManager, cfg *ClientAPIConfig, t
 		}
 	}
 
+	// Enforce multi-client bindings after clientId auto-resolution as well.
+	if validation != nil && len(validation.ScopedClientIDs) > 0 {
+		allowed := false
+		for _, id := range validation.ScopedClientIDs {
+			if id == clientID {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return "", "", "", "", nil, "API key is not scoped to the resolved clientId", http.StatusForbidden
+		}
+	}
+
 	// Verify client exists and belongs to this API key
 	foundryClient := manager.GetClient(clientID)
 	if foundryClient == nil {
