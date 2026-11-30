@@ -110,6 +110,16 @@ The REST API provides endpoints across these resource groups:
 
 **Authentication:** Include your API key in the `x-api-key` header for all requests.
 
+### Least-privilege chat bridge scopes (Unreleased)
+
+The upcoming chat bridge scopes separate sending from history management:
+
+- `chat:send` — `POST /chat` only; cannot delete messages or flush chat history.
+- `chat:subscribe` — `GET /chat/subscribe` only; requires a client-scoped and non-GM user-scoped key for public Discord forwarding.
+- `chat:write` — remains required for `DELETE /chat/:messageId` and `DELETE /chat` (history flush).
+
+For public chat forwarding, scoped SSE subscriptions enforce both the API key's client and user identity. Chat events with missing/malformed whisper metadata are not delivered to scoped users; private messages are delivered only to listed recipients, and blind messages are suppressed.
+
 📖 **[Full API Documentation](https://foundryrestapi.com/docs)**
 
 > *The Postman Collection is deprecated — the interactive API documentation now includes interactive tests and code examples in multiple languages.*
