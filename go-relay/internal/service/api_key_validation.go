@@ -18,6 +18,10 @@ type APIKeyValidationResult struct {
 	MasterAPIKey   string
 	ScopedClientID string
 	ScopedUserID   string
+	ScopedClientIDs []string
+	ScopedUserIDs   map[string]string
+	Scopes          []string
+	IsScoped        bool
 }
 
 // ValidateAPIKeyDetailed validates an API key against the database.
@@ -67,6 +71,10 @@ func ValidateAPIKeyDetailed(ctx context.Context, db *database.DB, apiKey string)
 		MasterAPIKey:   parentUser.APIKeyHash.String,
 		ScopedClientID: scopedKey.ScopedClientID.String,
 		ScopedUserID:   scopedKey.ScopedUserID.String,
+		ScopedClientIDs: scopedKey.GetScopedClientIDs(),
+		ScopedUserIDs:   scopedKey.GetScopedUserIDs(),
+		Scopes:          scopedKey.GetScopes(),
+		IsScoped:        true,
 	}
 }
 
@@ -149,6 +157,10 @@ func MakeWSValidateAPIKey(db *database.DB) func(token string) (*ws.APIKeyValidat
 			MasterAPIKey:   result.MasterAPIKey,
 			ScopedClientID: result.ScopedClientID,
 			ScopedUserID:   result.ScopedUserID,
+			ScopedClientIDs: result.ScopedClientIDs,
+			ScopedUserIDs:   result.ScopedUserIDs,
+			Scopes:          result.Scopes,
+			IsScoped:        result.IsScoped,
 		}, nil
 	}
 }
