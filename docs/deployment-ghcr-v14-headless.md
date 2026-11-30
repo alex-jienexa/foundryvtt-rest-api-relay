@@ -8,16 +8,18 @@ and the persistent data directory; it does not need the application source check
 
 Workflow: `.github/workflows/publish-v14-headless-image.yml`.
 
-When this PR is merged into `fix/foundry-v14-headless-auth`, the resulting push
-runs Go tests, builds the unified image, and publishes two tags:
+A push to this deployment branch runs Go tests, builds the unified image, and
+publishes two tags:
 
 - `ghcr.io/alex-jienexa/foundryvtt-rest-api-relay:sha-<full-source-sha>` — immutable deployment tag
 - `ghcr.io/alex-jienexa/foundryvtt-rest-api-relay:v14-headless` — convenience tag
 
-Use the full SHA tag printed by the successful workflow run, not the mutable
-`v14-headless` tag. The source branch before the deployment PR is merged was
-reported by the server as `5f717638001035ea26888562cc40ba2867df4b38`; merging this
-deployment PR creates a new commit SHA, which is the SHA the workflow will publish.
+The deployment branch was created directly from the server-reported application
+commit `5f717638001035ea26888562cc40ba2867df4b38`. Its additional commits only add
+this workflow and deployment documentation; application source files remain at
+that exact server-reported revision. The published image tag SHA identifies the
+deployment-branch commit used for the build. Use the full SHA tag printed by the
+successful workflow run, not the mutable `v14-headless` tag.
 
 The GHCR package may be private. If so, authenticate on the server with a GitHub
 PAT that has `read:packages`; enter it interactively and do not put it in Compose,
