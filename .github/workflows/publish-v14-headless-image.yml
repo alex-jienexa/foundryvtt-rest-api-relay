@@ -3,7 +3,7 @@ name: Publish v14 headless image
 on:
   push:
     branches:
-      - fix/foundry-v14-headless-auth
+      - deploy/ghcr-v14-headless
     paths:
       - "go-relay/**"
       - "frontend/**"
