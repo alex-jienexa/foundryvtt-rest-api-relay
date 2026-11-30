@@ -335,7 +335,11 @@ func parseHandlerScopes(routesSrc string, scopeConstMap map[string]string) map[s
 			scopeDepth = depth
 		case reScope.MatchString(line):
 			m := reScope.FindStringSubmatch(line)
-			currentScopes = resolveScopeReferences(m[1], scopeConstMap)
+			if value, ok := scopeConstMap[m[1]]; ok {
+				currentScopes = []string{value}
+			} else {
+				currentScopes = nil
+			}
 			scopeDepth = depth
 		}
 
