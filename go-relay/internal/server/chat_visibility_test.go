@@ -15,6 +15,7 @@ func TestChatEventVisibleToScopedUser(t *testing.T) {
 		{name: "null whisper metadata", data: map[string]interface{}{"whisper": nil}, want: false},
 		{name: "malformed whisper recipient", data: map[string]interface{}{"whisper": []interface{}{42}}, want: false},
 		{name: "blind message", data: map[string]interface{}{"whisper": []interface{}{}, "blind": true}, want: false},
+		{name: "malformed blind flag", data: map[string]interface{}{"whisper": []interface{}{}, "blind": "true"}, want: false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
