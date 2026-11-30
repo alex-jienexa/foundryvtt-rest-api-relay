@@ -205,7 +205,7 @@ func RegisterAPIRoutes(r chi.Router, mgr *ws.ClientManager, pending *ws.PendingR
 			r.Delete("/chat", h(mgr, pending, chatFlush))
 		})
 
-		// Chat subscribe is isolated from the broader hooks/roll/actor event stream.
+		// Chat has a dedicated scope; accept the legacy events:subscribe scope for backwards compatibility.
 		r.Group(func(r chi.Router) {
 			r.Use(appmw.RequireAnyScope(model.ScopeChatSubscribe, model.ScopeEventsSubscribe))
 			r.Get("/chat/subscribe", sseChatSubscribe(mgr, sseMgr))
