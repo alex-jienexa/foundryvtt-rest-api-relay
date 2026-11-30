@@ -7,10 +7,10 @@ import (
 
 func TestParseHandlerScopesSupportsSingleAndAlternativeScopes(t *testing.T) {
 	scopeConstants := map[string]string{
-		"ScopeEntityRead":   "entity:read",
-		"ScopeChatSend":     "chat:send",
-		"ScopeChatWrite":    "chat:write",
-		"ScopeChatSubscribe": "chat:subscribe",
+		"ScopeEntityRead":      "entity:read",
+		"ScopeChatSend":        "chat:send",
+		"ScopeChatWrite":       "chat:write",
+		"ScopeChatSubscribe":   "chat:subscribe",
 		"ScopeEventsSubscribe": "events:subscribe",
 	}
 
@@ -34,9 +34,9 @@ func TestParseHandlerScopesSupportsSingleAndAlternativeScopes(t *testing.T) {
 
 	got := parseHandlerScopes(routes, scopeConstants)
 	want := map[string][]string{
-		"entityGet":       {"entity:read"},
-		"nestedEntityGet": {"entity:read"},
-		"chatSend":        {"chat:send", "chat:write"},
+		"entityGet":        {"entity:read"},
+		"nestedEntityGet":  {"entity:read"},
+		"chatSend":         {"chat:send", "chat:write"},
 		"sseChatSubscribe": {"chat:subscribe", "events:subscribe"},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -79,8 +79,8 @@ func TestFormatRequiredScopes(t *testing.T) {
 
 func TestBuildOpenAPIPathsDocumentsAlternativeScopesAsExtension(t *testing.T) {
 	paths := buildOpenAPIPaths([]routeInfo{{
-		Method:        "POST",
-		Path:          "/chat",
+		Method:         "POST",
+		Path:           "/chat",
 		Summary:        "Send a chat message",
 		RequiredScopes: []string{"chat:send", "chat:write"},
 	}})
@@ -109,7 +109,7 @@ func TestBuildAPIDocsIncludesScopeAlternatives(t *testing.T) {
 	docs := buildAPIDocs([]routeInfo{{
 		Method:         "POST",
 		Path:           "/chat",
-		Summary:         "Send a chat message",
+		Summary:        "Send a chat message",
 		RequiredScopes: []string{"chat:send", "chat:write"},
 	}})
 

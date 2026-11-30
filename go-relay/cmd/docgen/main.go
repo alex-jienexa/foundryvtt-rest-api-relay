@@ -49,20 +49,20 @@ func buildProp(p paramDef) map[string]interface{} {
 }
 
 type routeInfo struct {
-	Method        string
-	Path          string
-	Summary       string // first line of doc comment
-	Description   string // subsequent lines of doc comment
-	Tag           string
-	Returns       string
-	MsgType       string // WebSocket message type (from APIRouteConfig.Type)
-	Required      []paramDef
-	Optional      []paramDef
-	IsSSE         bool
-	IsManual      bool   // not built with CreateAPIRoute/h()
+	Method         string
+	Path           string
+	Summary        string // first line of doc comment
+	Description    string // subsequent lines of doc comment
+	Tag            string
+	Returns        string
+	MsgType        string // WebSocket message type (from APIRouteConfig.Type)
+	Required       []paramDef
+	Optional       []paramDef
+	IsSSE          bool
+	IsManual       bool     // not built with CreateAPIRoute/h()
 	RequiredScopes []string // accepted API-key scopes; any one of these is sufficient
-	NoAuth        bool   // override global security with empty requirement (public endpoint)
-	Has410        bool   // endpoint can return 410 Gone (e.g. single-use code already consumed)
+	NoAuth         bool     // override global security with empty requirement (public endpoint)
+	Has410         bool     // endpoint can return 410 Gone (e.g. single-use code already consumed)
 }
 
 // ---------------------------------------------------------------------------
@@ -148,28 +148,28 @@ func main() {
 		if rt.handlerFunc == "contentsDeprecated" {
 			// Include the deprecated route with a deprecation notice
 			allRoutes = append(allRoutes, routeInfo{
-				Method:        rt.method,
-				Path:          rt.path,
-				Summary:       "This route is deprecated",
-				Description:   "Use /structure with the path query parameter instead.",
-				Tag:           "Structure",
-				Returns:       "Error message directing to use /structure endpoint",
-				IsManual:      true,
+				Method:         rt.method,
+				Path:           rt.path,
+				Summary:        "This route is deprecated",
+				Description:    "Use /structure with the path query parameter instead.",
+				Tag:            "Structure",
+				Returns:        "Error message directing to use /structure endpoint",
+				IsManual:       true,
 				RequiredScopes: handlerScope["contentsDeprecated"],
 			})
 			continue
 		}
 		if cfg, ok := configFuncs[rt.handlerFunc]; ok {
 			ri := routeInfo{
-				Method:        rt.method,
-				Path:          rt.path,
-				Summary:       cfg.summary,
-				Description:   cfg.description,
-				Tag:           cfg.tag,
-				Returns:       cfg.returns,
-				MsgType:       cfg.msgType,
-				Required:      cfg.required,
-				Optional:      cfg.optional,
+				Method:         rt.method,
+				Path:           rt.path,
+				Summary:        cfg.summary,
+				Description:    cfg.description,
+				Tag:            cfg.tag,
+				Returns:        cfg.returns,
+				MsgType:        cfg.msgType,
+				Required:       cfg.required,
+				Optional:       cfg.optional,
 				RequiredScopes: handlerScope[rt.handlerFunc],
 			}
 			allRoutes = append(allRoutes, ri)
@@ -1094,14 +1094,14 @@ func parseManualHandlers(src string) []manualHandler {
 		handlers = append(handlers, manualHandler{
 			funcName: funcName,
 			info: routeInfo{
-				Summary:       summary,
-				Description:   desc,
-				Tag:           tag,
-				Returns:       returns,
-				Required:      required,
-				Optional:      optional,
-				IsSSE:         isSSE,
-				IsManual:      true,
+				Summary:        summary,
+				Description:    desc,
+				Tag:            tag,
+				Returns:        returns,
+				Required:       required,
+				Optional:       optional,
+				IsSSE:          isSSE,
+				IsManual:       true,
 				RequiredScopes: scopeList(scope),
 			},
 		})
