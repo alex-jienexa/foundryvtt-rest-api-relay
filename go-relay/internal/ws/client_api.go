@@ -542,6 +542,74 @@ func handleClientWSMessage(state *clientWSState, manager *ClientManager, pending
 	}()
 }
 
+// clientWSHasAnyScope preserves unrestricted access for master and connection tokens.
+// Scoped keys must explicitly carry at least one of the requested permissions.
+func clientWSHasAnyScope(state *clientWSState, required ...string) bool {
+	if state == nil || !state.scoped {
+		return true
+	}
+	for _, want := range required {
+		for _, got := range state.scopes {
+			if got == want {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// clientWSRequiredScope maps each supported consumer WebSocket action to its
+// API-key permission. Unknown actions are denied for scoped keys.
+func clientWSRequiredScope(action string) ([]string, bool) {
+	switch action {
+	case "chat-send":
+		return []string{model.ScopeChatSend, model.ScopeChatWrite}, true
+	case "chat-delete", "chat-flush":
+		return []string{model.ScopeChatWrite}, true
+	case "entity", "get-actor-details", "select", "selected":
+		return []string{model.ScopeEntityRead}, true
+	case "contents", "structure", "get-folder":
+		return []string{model.ScopeStructureRead}, true
+	case "create-folder", "delete-folder":
+		return []string{model.ScopeStructureWrite}, true
+	case "players":
+		return []string{model.ScopeEntityRead}, true
+	case "get-users", "get-user":
+		return []string{model.ScopeUserRead}, true
+	case "create-user", "update-user", "delete-user":
+		return []string{model.ScopeUserWrite}, true
+	case "get-effects", "get-status-effects":
+		return []string{model.ScopeEffectsRead}, true
+	case "add-effect", "remove-effect":
+		return []string{model.ScopeEffectsWrite}, true
+	case "get-concentration", "break-concentration", "concentration-save",
+		"modify-item-charges", "use-ability", "use-feature", "use-spell", "use-item",
+		"short-rest", "long-rest", "skill-check", "ability-save", "ability-check",
+		"death-save", "modify-experience", "add-item", "remove-item", "prepare-spell",
+		"equip-item", "attune-item", "transfer-currency", "modify-currency":
+		return []string{model.ScopeDnd5e}, true
+	case "get-canvas-documents", "measure-distance":
+		return []string{model.ScopeCanvasRead}, true
+	case "create-canvas-document", "update-canvas-document", "delete-canvas-document", "move-token":
+		return []string{model.ScopeCanvasWrite}, true
+	case "sheet-screenshot":
+		return []string{model.ScopeSheetRead}, true
+	case "scene-screenshot", "scene-raw-image":
+		return []string{model.ScopeSceneRead}, true
+	case "file-system", "download-file":
+		return []string{model.ScopeFileRead}, true
+	case "upload-file":
+		return []string{model.ScopeFileWrite}, true
+	case "get-playlists", "playlist-play", "playlist-stop", "playlist-next", "playlist-volume", "play-sound", "stop-sound":
+		return []string{model.ScopePlaylistControl}, true
+	}
+	scope, ok := model.ScopeForAction(action)
+	if !ok {
+		return nil, false
+	}
+	return []string{scope}, true
+}
+
 // clientWSEventSubscriptionAllowed checks event permissions for the consumer WS API.
 // The current WS chat event adapter does not apply the user filter, so scoped
 // keys must use the user-filtered REST SSE endpoint instead.
