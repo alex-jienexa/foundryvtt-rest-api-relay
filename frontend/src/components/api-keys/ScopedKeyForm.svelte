@@ -76,7 +76,7 @@
   const scopeGroups: Record<string, string[]> = {
     'Entity': ['entity:read', 'entity:write'],
     'Roll': ['roll:read', 'roll:execute'],
-    'Chat': ['chat:read', 'chat:write'],
+    'Chat': ['chat:read', 'chat:send', 'chat:subscribe', 'chat:write'],
     'Encounter': ['encounter:read', 'encounter:manage'],
     'Scene': ['scene:read', 'scene:write'],
     'Canvas': ['canvas:read', 'canvas:write'],
