@@ -1,0 +1,21 @@
+package model
+
+import "testing"
+
+func TestChatSendScopeIsNarrowAndNotDefault(t *testing.T) {
+	if !IsValidScope(ScopeChatSend) {
+		t.Fatal("chat:send must be a valid API-key scope")
+	}
+	if HasScope(DefaultScopes, ScopeChatSend) {
+		t.Fatal("chat:send must not be granted to default API keys")
+	}
+	if got, ok := ScopeForAction("chat-send"); !ok || got != ScopeChatSend {
+		t.Fatalf("ScopeForAction(chat-send) = %q, %v; want %q, true", got, ok, ScopeChatSend)
+	}
+	if !HasScope(AllScopes, ScopeChatSend) {
+		t.Fatal("chat:send must be available for explicit scoped-key creation")
+	}
+	if !IsValidScope(ScopeChatWrite) {
+		t.Fatal("chat:write must remain valid for existing chat history management keys")
+	}
+}
