@@ -293,13 +293,20 @@ func resolveSSEUserID(r *http.Request, clientID string) (string, bool) {
 	}
 
 	scopedKey := reqCtx.ScopedKey
+	if scopedKey.ScopedClientID != "" && scopedKey.ScopedClientID != clientID {
+		return "", false
+	}
 	if !scopedKey.CanAccessClient(clientID) {
 		return "", false
 	}
 
 	scopedUserID := scopedKey.ScopedUserID
 	if len(scopedKey.ScopedUserIDs) > 0 {
-		scopedUserID = scopedKey.ScopedUserIDs[clientID]
+		var exists bool
+		scopedUserID, exists = scopedKey.ScopedUserIDs[clientID]
+		if !exists || scopedUserID == "" {
+			return "", false
+		}
 	}
 	if scopedUserID == "" {
 		return requestedUserID, true
