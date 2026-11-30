@@ -230,12 +230,15 @@ type HeadlessManager struct {
 	// up users, credentials, and persist headless connection tokens.
 	headlessDeps *HeadlessDeps
 
-	// Shared browser
-	browserCtx    context.Context
-	browserCancel context.CancelFunc
-	allocCancel   context.CancelFunc
-	browserReady  bool
-	xvfbCmd       *exec.Cmd
+	// Shared browser. Startup is serialized because warm-up and request/watchdog
+	// paths may call ensureBrowser concurrently. Chrome must never launch twice
+	// against the same persistent userDataDir.
+	browserStartMu sync.Mutex
+	browserCtx     context.Context
+	browserCancel  context.CancelFunc
+	allocCancel    context.CancelFunc
+	browserReady   bool
+	xvfbCmd        *exec.Cmd
 
 	// Request queuing: tracks in-flight launches per clientID
 	launchQueues   map[string]*launchQueue // clientID -> queue
@@ -483,6 +486,11 @@ func resolveRenderMode(configured string) string {
 // ensureBrowser starts the shared browser, selecting the best available render
 // mode and falling back to SwiftShader if the primary mode fails.
 func (m *HeadlessManager) ensureBrowser() error {
+	// WarmUpBrowser and session/watchdog requests may race during startup.
+	// Protect the readiness check and complete launch/fallback sequence.
+	m.browserStartMu.Lock()
+	defer m.browserStartMu.Unlock()
+
 	if m.browserReady {
 		return nil
 	}
