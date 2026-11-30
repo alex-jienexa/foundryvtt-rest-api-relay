@@ -1,0 +1,127 @@
+# Discord chat bridge
+
+This guide describes a least-privilege integration between a Foundry world, the Relay and a Discord bot. The Relay exposes two separate operations:
+
+- receive Foundry chat events with Server-Sent Events (SSE): `GET /chat/subscribe`;
+- send a Discord message into Foundry: `POST /chat`.
+
+The Relay does not connect to Discord itself. The bot or a small bridge service owns the Discord connection and translates between Discord and Relay.
+
+## 1. Create a dedicated scoped API key
+
+Create a key in the Relay dashboard and grant only:
+
+| Scope | Purpose |
+| --- | --- |
+| `chat:subscribe` | Receive live chat events from one or more explicitly bound Foundry clients/users |
+| `chat:send` | Send a message through `POST /chat` without granting chat-history deletion |
+
+Do not grant `chat:write` unless the integration genuinely needs to delete chat messages or flush chat history. `chat:write` remains accepted for sending for backward compatibility, but it also authorizes `DELETE /chat/{messageId}` and `DELETE /chat`.
+
+For each Foundry world the bot should observe, bind the key to that client and to the Foundry user whose view of chat should be streamed. With per-client bindings, make sure the selected client has a corresponding user ID entry. A chat subscription without both bindings is rejected. The user binding is also used to filter the event stream; do not use an unbound GM-level stream for a public Discord channel.
+
+Keep the key only in the bridge's server-side secret store. Never put it in a browser bundle, Discord embed, public repository, bot command output, or client-side configuration.
+
+## 2. Receive Foundry chat events
+
+Open a long-lived SSE request:
+
+```bash
+export RELAY_URL="https://relay.example.com"
+export RELAY_API_KEY="replace-with-a-dedicated-scoped-key"
+export FOUNDRY_CLIENT_ID="your-client-id"
+
+curl --fail-with-body --no-buffer \
+  -H "x-api-key: ${RELAY_API_KEY}" \
+  -H "Accept: text/event-stream" \
+  "${RELAY_URL}/chat/subscribe?clientId=${FOUNDRY_CLIENT_ID}"
+```
+
+The endpoint accepts optional filters:
+
+- `speaker` — speaker name or actor ID;
+- `type` — Foundry message type (0=OOC, 1=IC, 2=Emote, 3=Whisper, 4=Roll);
+- `whisperOnly=true` — only whisper messages;
+- `userId` — requested Foundry user ID; if supplied with a bound key, it must match the key's user binding. It can normally be omitted because the Relay resolves the bound user.
+
+The stream starts with an SSE `connected` event containing the client ID. Keepalive comments are sent periodically (15 seconds). Parse the stream as SSE, not as newline-delimited JSON: an event consists of `event:` and one or more `data:` lines, terminated by a blank line. The `data` value contains the event payload.
+
+Example of the initial frame:
+
+```text
+event: connected
+data: {"clientId":"your-client-id"}
+
+: keepalive
+
+```
+
+A disconnected stream is not a durable queue and does not replay events missed while the bot was offline. Reconnect with exponential backoff and jitter, and use the Relay's chat history endpoint separately if the application needs a catch-up/reconciliation step. The current per-client SSE connection limit is 10.
+
+### Scoped-key privacy
+
+Use the scoped SSE endpoint for Discord forwarding. The consumer WebSocket `chat-events` channel currently has no per-user filter; the Relay therefore rejects that channel for scoped API keys. Do not work around this by using a master key or by subscribing to the unfiltered channel and attempting to redact messages in Discord after receipt.
+
+Treat whisper events as private. The Relay's user-scoped chat subscription is the intended boundary for which user may receive a message. The bridge should not forward a whisper to a public Discord channel. If whisper forwarding is a requirement, route only to a private Discord destination whose membership and access policy correspond to the intended Foundry recipients.
+
+## 3. Send Discord messages into Foundry
+
+Use the Relay's normal chat-send endpoint:
+
+```http
+POST /chat
+x-api-key: <dedicated-scoped-key>
+Content-Type: application/json
+```
+
+The key must have `chat:send` or the legacy `chat:write` scope. The JSON body must follow the request schema documented for `POST /chat` in the Relay API reference; the bridge should pass only the supported chat fields and must not accept arbitrary Foundry command payloads from Discord users.
+
+A minimal server-side request pattern (replace `chatPayload` with an object matching the published `POST /chat` schema):
+
+```js
+const response = await fetch(new URL("/chat", relayBaseUrl), {
+  method: "POST",
+  headers: {
+    "x-api-key": relayApiKey,
+    "content-type": "application/json",
+  },
+  body: JSON.stringify(chatPayload),
+});
+
+if (!response.ok) {
+  const detail = await response.text();
+  throw new Error(`Relay chat send failed (${response.status}): ${detail}`);
+}
+```
+
+Do not expose a generic proxy that lets Discord users choose arbitrary Relay URLs, endpoints, client IDs, or payload types. Validate Discord command permissions and content length in the bot before forwarding.
+
+## 4. Avoid loops and accidental disclosure
+
+If the bridge both receives Foundry chat and sends Discord chat into Foundry:
+
+1. Mark messages created by the bridge with a stable bot identity or supported origin metadata if the `POST /chat` schema provides it.
+2. Ignore messages authored by that bridge identity when forwarding Foundry events back to Discord.
+3. Do not infer that a message is public merely because the Relay delivered it to the subscribed user.
+4. Never log the API key or full private message bodies.
+5. Keep separate Discord destinations for public messages and private/whisper traffic; default to not forwarding whispers.
+6. Apply rate limits and deduplication on the bridge side. SSE reconnects and Discord retries must not create duplicate posts.
+
+## 5. Production checklist
+
+- [ ] Use HTTPS for the Relay URL and keep the API key in server-side secret storage.
+- [ ] Use a dedicated scoped key with `chat:send` and `chat:subscribe`, plus client/user bindings.
+- [ ] Do not grant `chat:write`, `execute-js`, or unrelated scopes unless required.
+- [ ] Confirm the selected Foundry user and the Discord destination's audience.
+- [ ] Verify that whisper/private messages are not forwarded to public channels.
+- [ ] Reconnect SSE after network loss and handle non-2xx responses.
+- [ ] Add bridge-side rate limiting, deduplication, and message-length validation.
+- [ ] Test sending and receiving with a non-production Foundry world before enabling the bot in a live campaign.
+
+## Related Relay behavior
+
+- `GET /chat` requires `chat:read`.
+- `POST /chat` accepts `chat:send` or `chat:write`.
+- `GET /chat/subscribe` accepts `chat:subscribe` or legacy `events:subscribe`, and additionally requires the scoped client/user binding.
+- `DELETE /chat/{messageId}` and `DELETE /chat` require `chat:write`.
+- Scoped API-key requests sent to `/ws/api` are checked per message type. Unknown WebSocket actions are denied for scoped keys until an explicit scope mapping is added. Master and connection-token authentication retain their existing unrestricted behavior.
