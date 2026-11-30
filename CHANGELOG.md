@@ -7,7 +7,7 @@
 - **Chat-only SSE scope**: `chat:subscribe` permits only `GET /chat/subscribe`, separate from the broader event subscription capability.
 
 ### Fixed
-- **SSE scoped identity enforcement**: subscriptions now enforce API-key client and user scopes; a request cannot override a key's scoped user with another `userId`.
+- **SSE scoped identity enforcement**: subscriptions now enforce API-key client and user scopes; a request cannot override a key's scoped user with another `userId`. The shared `CanAccessClient` check now also enforces single-client bindings, including headless auto-start paths.
 - **Chat event privacy filtering**: scoped subscribers receive only public messages or whispers addressed to their scoped user. Missing/malformed whisper metadata and blind messages are rejected.
 
 ## [3.4.1] 2026-7-01
