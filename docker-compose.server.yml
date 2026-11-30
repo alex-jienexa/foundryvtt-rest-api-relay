@@ -1,0 +1,30 @@
+# Single-server deployment for the Go Relay.
+# Keep .env and ./data outside version control; ./data contains the SQLite DB
+# (when DB_TYPE=sqlite) and auto-generated persistent secrets.
+services:
+  relay:
+    build:
+      context: .
+      dockerfile: go-relay/Dockerfile
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      PORT: "3010"
+      DATA_DIR: /app/data
+    ports:
+      # Terminate TLS at a reverse proxy (Caddy/Nginx) on the host.
+      # Do not expose the Relay's plain HTTP port directly to the Internet.
+      - "127.0.0.1:${RELAY_HOST_PORT:-3010}:3010"
+    volumes:
+      - ./data:/app/data
+    shm_size: 1gb
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3010/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
