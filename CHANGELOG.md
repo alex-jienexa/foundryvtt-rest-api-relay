@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- **Least-privilege chat bridge scopes**: `chat:send` permits only `POST /chat`; deleting individual messages and flushing chat history remain under `chat:write`.
+- **Least-privilege chat bridge scopes**: `chat:send` permits only `POST /chat`; deleting individual messages and flushing chat history remain under `chat:write`. Existing `chat:write` keys retain POST compatibility; new integrations should use `chat:send`.
 - **Chat-only SSE scope**: `chat:subscribe` permits only `GET /chat/subscribe`, separate from the broader event subscription capability.
 
 ### Fixed
