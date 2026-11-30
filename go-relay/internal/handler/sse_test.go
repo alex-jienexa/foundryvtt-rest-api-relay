@@ -67,3 +67,28 @@ func TestResolveSSEUserIDKeepsUnscopedQueryBehavior(t *testing.T) {
 		t.Fatalf("resolveSSEUserID() = %q, %v; want player-1, true", got, ok)
 	}
 }
+
+func TestHasSSEChatScopesRequiresBothClientAndUserBinding(t *testing.T) {
+	tests := []struct {
+		name string
+		key  *helpers.ScopedKeyInfo
+		want bool
+	}{
+		{name: "both scopes", key: &helpers.ScopedKeyInfo{ScopedClientID: "world-1", ScopedUserID: "player-1"}, want: true},
+		{name: "missing client scope", key: &helpers.ScopedKeyInfo{ScopedUserID: "player-1"}, want: false},
+		{name: "missing user scope", key: &helpers.ScopedKeyInfo{ScopedClientID: "world-1"}, want: false},
+		{name: "unscoped key", key: &helpers.ScopedKeyInfo{}, want: false},
+		{name: "per-client scopes", key: &helpers.ScopedKeyInfo{
+			ScopedClientIDs: []string{"world-1"},
+			ScopedUserIDs:   map[string]string{"world-1": "player-1"},
+		}, want: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := hasSSEChatScopes(&helpers.RequestContext{ScopedKey: test.key}, "world-1")
+			if got != test.want {
+				t.Fatalf("hasSSEChatScopes() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
