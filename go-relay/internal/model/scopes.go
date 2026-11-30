@@ -115,7 +115,7 @@ var ActionToScopeRequired = map[string]string{
 	"last-roll":             ScopeRollRead,
 	"roll":                  ScopeRollExecute,
 	"chat-messages":         ScopeChatRead,
-	"chat-send":             ScopeChatSend,
+	"chat-send":             ScopeChatWrite,
 	"encounters":            ScopeEncounterRead,
 	"start-encounter":       ScopeEncounterManage,
 	"next-turn":             ScopeEncounterManage,
