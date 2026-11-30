@@ -77,6 +77,14 @@ func TestClientWSRequiredScope(t *testing.T) {
 	}
 }
 
+func TestEveryPendingRequestHasScopeMapping(t *testing.T) {
+	for action := range PendingRequestTypes {
+		if _, ok := clientWSRequiredScope(action); !ok {
+			t.Errorf("PendingRequestTypes action %q has no scope mapping", action)
+		}
+	}
+}
+
 func TestClientWSEventSubscriptionAllowed(t *testing.T) {
 	tests := []struct {
 		name    string
