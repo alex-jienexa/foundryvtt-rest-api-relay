@@ -83,20 +83,20 @@ async function consumeFoundryChat({ relayUrl, apiKey, clientId, shouldForward, p
     buffer += decoder.decode(value, { stream: true });
 
     let boundary;
-    while ((boundary = buffer.search(/\\r?\\n\\r?\\n/)) >= 0) {
+    while ((boundary = buffer.search(/\r?\n\r?\n/)) >= 0) {
       const frame = buffer.slice(0, boundary);
-      const separator = buffer.slice(boundary).match(/^\\r?\\n\\r?\\n/)[0];
+      const separator = buffer.slice(boundary).match(/^\r?\n\r?\n/)[0];
       buffer = buffer.slice(boundary + separator.length);
 
       let event = "message";
       const data = [];
-      for (const line of frame.split(/\\r?\\n/)) {
+      for (const line of frame.split(/\r?\n/)) {
         if (line.startsWith("event:")) event = line.slice(6).trim();
         if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
       }
       if (event === "connected" || data.length === 0) continue;
 
-      const raw = data.join("\\n");
+      const raw = data.join("\n");
       let payload = raw;
       try { payload = JSON.parse(raw); } catch { /* retain raw SSE data */ }
 
