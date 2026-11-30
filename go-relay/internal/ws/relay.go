@@ -146,6 +146,10 @@ type APIKeyValidation struct {
 	MasterAPIKey   string
 	ScopedClientID string
 	ScopedUserID   string
+	ScopedClientIDs []string
+	ScopedUserIDs   map[string]string
+	Scopes          []string
+	IsScoped        bool
 }
 
 // relayValidateToken validates a token for the relay (Foundry module) connection.
