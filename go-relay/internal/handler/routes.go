@@ -194,7 +194,7 @@ func RegisterAPIRoutes(r chi.Router, mgr *ws.ClientManager, pending *ws.PendingR
 
 		// Chat send — create public chat messages without granting delete/flush access.
 		r.Group(func(r chi.Router) {
-			r.Use(scope(model.ScopeChatSend))
+			r.Use(appmw.RequireAnyScope(model.ScopeChatSend, model.ScopeChatWrite))
 			r.Post("/chat", h(mgr, pending, chatSend))
 		})
 
