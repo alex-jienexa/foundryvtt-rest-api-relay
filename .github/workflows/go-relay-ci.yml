@@ -31,7 +31,7 @@ jobs:
         with:
           go-version-file: go-relay/go.mod
           cache: true
-          cache-dependency-path: go.sum
+          cache-dependency-path: go-relay/go.sum
 
       - name: Verify formatting
         run: |
