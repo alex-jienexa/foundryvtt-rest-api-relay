@@ -297,7 +297,7 @@ func parseHandlerScopes(routesSrc string, scopeConstMap map[string]string) map[s
 	result := make(map[string][]string)
 
 	reScope := regexp.MustCompile(`r\.Use\(scope\(model\.(\w+)\)\)`)
-	reAnyScope := regexp.MustCompile(`r\.Use\(\s*(?:\w+\.)?RequireAnyScope\(([^)]*)\)\s*\)`)
+	reAnyScope := regexp.MustCompile(`r\.Use\(\s*(\w+\.)?RequireAnyScope\(([^)]*)\)\s*\)`)
 	reHFunc := regexp.MustCompile(`\bh\(mgr,\s*pending,\s*(\w+)\)`)
 	reCreateAPI := regexp.MustCompile(`helpers\.CreateAPIRoute\(mgr,\s*pending,\s*(\w+)\(`)
 	reManualFunc := regexp.MustCompile(`r\.(Get|Post|Put|Delete)\("[^"]+",\s*(\w+)\(`)
