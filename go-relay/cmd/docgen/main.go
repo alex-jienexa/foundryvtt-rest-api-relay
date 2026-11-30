@@ -60,7 +60,7 @@ type routeInfo struct {
 	Optional      []paramDef
 	IsSSE         bool
 	IsManual      bool   // not built with CreateAPIRoute/h()
-	RequiredScope string // scope constant value, e.g. "entity:read"
+	RequiredScopes []string // accepted API-key scopes; any one of these is sufficient
 	NoAuth        bool   // override global security with empty requirement (public endpoint)
 	Has410        bool   // endpoint can return 410 Gone (e.g. single-use code already consumed)
 }
@@ -155,7 +155,7 @@ func main() {
 				Tag:           "Structure",
 				Returns:       "Error message directing to use /structure endpoint",
 				IsManual:      true,
-				RequiredScope: handlerScope["contentsDeprecated"],
+				RequiredScopes: handlerScope["contentsDeprecated"],
 			})
 			continue
 		}
@@ -170,7 +170,7 @@ func main() {
 				MsgType:       cfg.msgType,
 				Required:      cfg.required,
 				Optional:      cfg.optional,
-				RequiredScope: handlerScope[rt.handlerFunc],
+				RequiredScopes: handlerScope[rt.handlerFunc],
 			}
 			allRoutes = append(allRoutes, ri)
 		} else if manual, ok := manualMap[rt.handlerFunc]; ok {
@@ -178,8 +178,8 @@ func main() {
 			manual.Path = rt.path
 			manual.IsManual = true
 			// Prefer scope from routes.go group middleware; fall back to @scope annotation
-			if s := handlerScope[rt.handlerFunc]; s != "" {
-				manual.RequiredScope = s
+			if scopes := handlerScope[rt.handlerFunc]; len(scopes) > 0 {
+				manual.RequiredScopes = append([]string(nil), scopes...)
 			}
 			allRoutes = append(allRoutes, *manual)
 		}
@@ -188,8 +188,8 @@ func main() {
 	// Add dnd5e routes with /dnd5e prefix
 	for _, ri := range dnd5eRoutes {
 		ri.Path = "/dnd5e" + ri.Path
-		if ri.RequiredScope == "" {
-			ri.RequiredScope = "dnd5e"
+		if len(ri.RequiredScopes) == 0 {
+			ri.RequiredScopes = []string{"dnd5e"}
 		}
 		allRoutes = append(allRoutes, ri)
 	}
@@ -289,75 +289,120 @@ func parseScopeConstants(src string) map[string]string {
 	return result
 }
 
-// parseHandlerScopes reads routes.go source and returns a map from handler function name
-// to its required scope string, inferred from r.Use(scope(model.ScopeXxx)) group middleware.
-func parseHandlerScopes(routesSrc string, scopeConstMap map[string]string) map[string]string {
-	result := make(map[string]string)
+// parseHandlerScopes reads routes.go and maps handler names to the accepted
+// API-key scopes declared by their enclosing route-group middleware.
+// A RequireAnyScope middleware is represented as alternatives: any listed
+// scope grants access to the route.
+func parseHandlerScopes(routesSrc string, scopeConstMap map[string]string) map[string][]string {
+	result := make(map[string][]string)
 
 	reScope := regexp.MustCompile(`r\.Use\(scope\(model\.(\w+)\)\)`)
+	reAnyScope := regexp.MustCompile(`r\.Use\(\s*(?:\w+\.)?RequireAnyScope\(([^)]*)\)\s*\)`)
 	reHFunc := regexp.MustCompile(`\bh\(mgr,\s*pending,\s*(\w+)\)`)
 	reCreateAPI := regexp.MustCompile(`helpers\.CreateAPIRoute\(mgr,\s*pending,\s*(\w+)\(`)
 	reManualFunc := regexp.MustCompile(`r\.(Get|Post|Put|Delete)\("[^"]+",\s*(\w+)\(`)
 	reDirect := regexp.MustCompile(`r\.(Get|Post|Put|Delete)\("[^"]+",\s*(\w+)\)`)
 
 	lines := strings.Split(routesSrc, "\n")
-	currentScope := ""
+	var currentScopes []string
 	depth := 0
 	scopeDepth := -1
 
+	assign := func(handler string) {
+		result[handler] = append([]string(nil), currentScopes...)
+	}
+
 	for _, line := range lines {
-		// Update brace depth first; clear scope when we exit the group it was set in.
+		// Update brace depth first; clear the active middleware when its group exits.
 		for _, ch := range line {
 			if ch == '{' {
 				depth++
 			} else if ch == '}' {
 				depth--
 				if scopeDepth >= 0 && depth < scopeDepth {
-					currentScope = ""
+					currentScopes = nil
 					scopeDepth = -1
 				}
 			}
 		}
 
-		// Detect scope middleware
-		if m := reScope.FindStringSubmatch(line); m != nil {
-			if val, ok := scopeConstMap[m[1]]; ok {
-				currentScope = val
-				scopeDepth = depth
-			}
+		// A single scope middleware requires that scope; RequireAnyScope
+		// accepts any one of the scope constants in its argument list.
+		switch {
+		case reAnyScope.MatchString(line):
+			m := reAnyScope.FindStringSubmatch(line)
+			currentScopes = resolveScopeReferences(m[1], scopeConstMap)
+			scopeDepth = depth
+		case reScope.MatchString(line):
+			m := reScope.FindStringSubmatch(line)
+			currentScopes = resolveScopeReferences(m[1], scopeConstMap)
+			scopeDepth = depth
 		}
 
-		if currentScope == "" {
+		if len(currentScopes) == 0 {
 			continue
 		}
 
-		// h(mgr, pending, funcName)
 		if m := reHFunc.FindStringSubmatch(line); m != nil {
-			result[m[1]] = currentScope
+			assign(m[1])
 		}
-		// helpers.CreateAPIRoute(mgr, pending, funcName(
 		if m := reCreateAPI.FindStringSubmatch(line); m != nil {
-			result[m[1]] = currentScope
+			assign(m[1])
 		}
-		// r.Method("/path", manualFunc(
 		if m := reManualFunc.FindStringSubmatch(line); m != nil {
 			fn := m[2]
 			if fn != "h" && fn != "helpers" {
-				result[fn] = currentScope
+				assign(fn)
 			}
 		}
-		// r.Method("/path", directRef)
 		if m := reDirect.FindStringSubmatch(line); m != nil {
 			fn := m[2]
 			if fn != "h" && fn != "helpers" {
 				if _, exists := result[fn]; !exists {
-					result[fn] = currentScope
+					assign(fn)
 				}
 			}
 		}
 	}
 
 	return result
+}
+
+// resolveScopeReferences resolves model.ScopeXxx identifiers in middleware
+// arguments, preserving source order and removing duplicates.
+func resolveScopeReferences(expression string, scopeConstMap map[string]string) []string {
+	re := regexp.MustCompile(`model\.(\w+)`)
+	matches := re.FindAllStringSubmatch(expression, -1)
+	var scopes []string
+	seen := make(map[string]bool, len(matches))
+	for _, match := range matches {
+		value, ok := scopeConstMap[match[1]]
+		if !ok || seen[value] {
+			continue
+		}
+		seen[value] = true
+		scopes = append(scopes, value)
+	}
+	return scopes
+}
+
+// scopeList converts a legacy single @scope annotation into the common slice
+// representation used by routeInfo.
+func scopeList(scope string) []string {
+	if strings.TrimSpace(scope) == "" {
+		return nil
+	}
+	return []string{strings.TrimSpace(scope)}
+}
+
+// formatRequiredScopes renders runtime authorization alternatives for Markdown.
+// Multiple values are alternatives, not cumulative requirements.
+func formatRequiredScopes(scopes []string) string {
+	quoted := make([]string, 0, len(scopes))
+	for _, scope := range scopes {
+		quoted = append(quoted, fmt.Sprintf("`%s`", scope))
+	}
+	return strings.Join(quoted, " OR ")
 }
 
 // ---------------------------------------------------------------------------
@@ -1057,7 +1102,7 @@ func parseManualHandlers(src string) []manualHandler {
 				Optional:      optional,
 				IsSSE:         isSSE,
 				IsManual:      true,
-				RequiredScope: scope,
+				RequiredScopes: scopeList(scope),
 			},
 		})
 	}
@@ -1195,6 +1240,7 @@ func buildAPIDocs(routes []routeInfo) map[string]interface{} {
 				}
 				ep["requiredParameters"] = reqParams
 				ep["optionalParameters"] = optParams
+				addAPIDocScopeMetadata(ep, r.RequiredScopes)
 				endpoints = append(endpoints, ep)
 			}
 			continue
@@ -1224,6 +1270,7 @@ func buildAPIDocs(routes []routeInfo) map[string]interface{} {
 
 		ep["requiredParameters"] = reqParams
 		ep["optionalParameters"] = optParams
+		addAPIDocScopeMetadata(ep, r.RequiredScopes)
 		endpoints = append(endpoints, ep)
 	}
 
@@ -1237,6 +1284,14 @@ func buildAPIDocs(routes []routeInfo) map[string]interface{} {
 		},
 		"endpoints": endpoints,
 	}
+}
+
+func addAPIDocScopeMetadata(endpoint map[string]interface{}, scopes []string) {
+	if len(scopes) == 0 {
+		return
+	}
+	endpoint["requiredScopes"] = append([]string(nil), scopes...)
+	endpoint["requiredScopeMode"] = "any"
 }
 
 func paramToAPIDoc(p paramDef) map[string]interface{} {
@@ -1390,6 +1445,14 @@ func buildOpenAPIPaths(routes []routeInfo) map[string]interface{} {
 					},
 				}
 			}
+		}
+
+		if len(r.RequiredScopes) > 0 {
+			// API-key permissions are application-defined, not OAuth scopes.
+			// Keep the standard apiKey security scheme intact and expose the
+			// runtime's OR semantics through OpenAPI vendor extensions.
+			operation["x-required-scopes"] = append([]string(nil), r.RequiredScopes...)
+			operation["x-required-scopes-mode"] = "any"
 		}
 
 		if r.NoAuth {
@@ -2338,9 +2401,13 @@ func generateMarkdown(routes []routeInfo, wsOnly []wsChannelDef, outDir string) 
 				buf.WriteString("\n" + r.Description + "\n")
 			}
 
-			// Required scope
-			if r.RequiredScope != "" {
-				buf.WriteString(fmt.Sprintf("\n**Required scope:** `%s`\n", r.RequiredScope))
+			// Required scopes
+			if len(r.RequiredScopes) > 0 {
+				if len(r.RequiredScopes) == 1 {
+					buf.WriteString(fmt.Sprintf("\n**Required scope:** %s\n", formatRequiredScopes(r.RequiredScopes)))
+				} else {
+					buf.WriteString(fmt.Sprintf("\n**Required scope (any one):** %s\n", formatRequiredScopes(r.RequiredScopes)))
+				}
 			}
 
 			// Parameters
