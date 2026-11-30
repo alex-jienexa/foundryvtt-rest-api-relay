@@ -192,17 +192,22 @@ func RegisterAPIRoutes(r chi.Router, mgr *ws.ClientManager, pending *ws.PendingR
 			r.Get("/chat", h(mgr, pending, chatGet))
 		})
 
-		// Chat write
+		// Chat send — new integrations can use chat:send without delete/flush; chat:write remains accepted for compatibility.
+		r.Group(func(r chi.Router) {
+			r.Use(appmw.RequireAnyScope(model.ScopeChatSend, model.ScopeChatWrite))
+			r.Post("/chat", h(mgr, pending, chatSend))
+		})
+
+		// Chat history management remains a separate, more powerful permission.
 		r.Group(func(r chi.Router) {
 			r.Use(scope(model.ScopeChatWrite))
-			r.Post("/chat", h(mgr, pending, chatSend))
 			r.Delete("/chat/{messageId}", h(mgr, pending, chatDeleteMsg))
 			r.Delete("/chat", h(mgr, pending, chatFlush))
 		})
 
-		// Chat subscribe (events)
+		// Chat has a dedicated scope; accept the legacy events:subscribe scope for backwards compatibility.
 		r.Group(func(r chi.Router) {
-			r.Use(scope(model.ScopeEventsSubscribe))
+			r.Use(appmw.RequireAnyScope(model.ScopeChatSubscribe, model.ScopeEventsSubscribe))
 			r.Get("/chat/subscribe", sseChatSubscribe(mgr, sseMgr))
 		})
 

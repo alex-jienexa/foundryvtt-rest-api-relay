@@ -69,12 +69,15 @@ func (s *ScopedKeyInfo) HasScope(scope string) bool {
 }
 
 // CanAccessClient returns true if this key can access the given clientId.
-// Nil/empty ScopedClientIDs means unrestricted.
+// Both the single-client and multi-client restrictions are enforced when present.
 func (s *ScopedKeyInfo) CanAccessClient(clientID string) bool {
-	if len(s.ScopedClientIDs) == 0 {
-		return true
+	if s.ScopedClientID != "" && s.ScopedClientID != clientID {
+		return false
 	}
-	return slices.Contains(s.ScopedClientIDs, clientID)
+	if len(s.ScopedClientIDs) > 0 && !slices.Contains(s.ScopedClientIDs, clientID) {
+		return false
+	}
+	return true
 }
 
 // GetUser returns the authenticated User from the request context, if present.

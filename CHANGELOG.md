@@ -4,6 +4,12 @@
 
 ### Fixed
 - **Foundry v14 headless login**: accept Foundry's native `POST /join` success payload (`message` + `redirect`) when it omits the optional `status: "success"` field. Preserve validation for explicit error/status fields and non-2xx responses.
+- **SSE scoped identity enforcement**: subscriptions now enforce API-key client and user scopes; a request cannot override a key's scoped user with another `userId`. The shared `CanAccessClient` check now also enforces single-client bindings, including headless auto-start paths.
+- **Chat event privacy filtering**: scoped subscribers receive only public messages or whispers addressed to their scoped user. Missing/malformed whisper metadata and blind messages are rejected.
+
+### Added
+- **Least-privilege chat bridge scopes**: `chat:send` permits only `POST /chat`; deleting individual messages and flushing chat history remain under `chat:write`. Existing `chat:write` keys retain POST compatibility; new integrations should use `chat:send`.
+- **Chat-only SSE scope**: `chat:subscribe` permits only `GET /chat/subscribe`, separate from the broader event subscription capability.
 
 ### Tests
 - Added unit coverage for native v14, legacy success, explicit failure, malformed, and HTTP-error join responses.
