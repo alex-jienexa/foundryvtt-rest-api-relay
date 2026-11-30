@@ -26,6 +26,12 @@ func TestClientWSHasAnyScope(t *testing.T) {
 			want:     true,
 		},
 		{
+			name:     "legacy chat write scope remains accepted for sending",
+			state:    &clientWSState{scoped: true, scopes: []string{model.ScopeChatWrite}},
+			required: []string{model.ScopeChatSend, model.ScopeChatWrite},
+			want:     true,
+		},
+		{
 			name:     "scoped key without matching scope",
 			state:    &clientWSState{scoped: true, scopes: []string{model.ScopeSearch}},
 			required: []string{model.ScopeChatSend, model.ScopeChatWrite},
