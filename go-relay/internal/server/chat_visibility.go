@@ -94,8 +94,8 @@ func chatEventVisibleToUser(data map[string]interface{}, userID string) bool {
 }
 
 // publicChatEventPayload returns a minimal, allowlisted payload only for
-// ordinary public text-message creation events. Every privacy or content
-// attribute must be explicit; unknown/missing metadata fails closed.
+// public text-message creation events. Private messages are rejected by their
+// non-empty whisper list; malformed visibility/content metadata fails closed.
 var foundryChatSafeTags = regexp.MustCompile(`(?i)</?(?:p|br|strong|em|b|i|u|span)\s*/?>`)
 
 func foundryChatPlainText(content string) (string, bool) {
