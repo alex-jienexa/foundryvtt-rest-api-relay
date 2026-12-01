@@ -198,9 +198,13 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 		}
 		switch rolls := rawRolls.(type) {
 		case []interface{}:
-			if len(rolls) != 0 { return nil, false }
+			if len(rolls) != 0 {
+				return nil, false
+			}
 		case []string:
-			if len(rolls) != 0 { return nil, false }
+			if len(rolls) != 0 {
+				return nil, false
+			}
 		default:
 			return nil, false
 		}
