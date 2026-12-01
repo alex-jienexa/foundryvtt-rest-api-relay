@@ -36,7 +36,7 @@ func logIncomingChatEventStructure(clientID string, data map[string]interface{})
 		Str("clientId", clientID).
 		Str("structure", string(encoded)).
 		Bool("truncated", truncated).
-		Int("originalBytes", len(encoded)).
+		Int("originalBytes", originalBytes).
 		Msg("Incoming chat event structure (diagnostic; values redacted)")
 }
 
