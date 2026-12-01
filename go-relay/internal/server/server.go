@@ -938,49 +938,61 @@ func (s *Server) notifyModuleChannelCount(clientID, channel string, count int) {
 
 // fanoutChatEvent sends chat events to all SSE and WS event subscribers for the client.
 func (s *Server) fanoutChatEvent(clientID string, data map[string]interface{}) {
-	jsonBytes, err := json.Marshal(data)
-	if err != nil {
-		return
-	}
-	jsonStr := string(jsonBytes)
-
 	eventType := "chat-create"
-	if et, ok := data["eventType"].(string); ok {
+	if et := chatEventType(data); et != "" {
 		eventType = "chat-" + et
 	}
+	message := chatEventMessage(data)
 
-	// Fan out to SSE connections — each write in its own goroutine so a
-	// slow subscriber doesn't block delivery to other subscribers.
+	// SSE subscribers are filtered independently. Public-only subscriptions
+	// receive a newly constructed allowlisted payload, never the GM event map.
 	for _, conn := range s.SSEManager.GetChatSSE(clientID) {
-		// Apply user visibility before any optional content filters. Scoped
-		// subscribers fail closed when whisper metadata is missing or malformed.
-		if !chatEventVisibleToUser(data, conn.Filters.UserID) {
+		payload := data
+		filterMessage := message
+		sseEventType := eventType
+		if conn.Filters.PublicOnly {
+			var ok bool
+			payload, ok = publicChatEventPayload(data)
+			if !ok {
+				continue
+			}
+			filterMessage = chatEventMessage(payload)
+			sseEventType = "chat-create"
+		} else if !chatEventVisibleToUser(data, conn.Filters.UserID) {
 			continue
 		}
+
 		if conn.Filters.Speaker != "" {
-			if speaker, ok := data["speaker"].(string); ok && speaker != conn.Filters.Speaker {
+			if speaker, ok := filterMessage["speaker"].(string); ok && speaker != conn.Filters.Speaker {
 				continue
 			}
 		}
 		if conn.Filters.Type != nil {
-			if msgType, ok := data["type"].(float64); ok && int(msgType) != *conn.Filters.Type {
+			if msgType, ok := filterMessage["type"].(float64); ok && int(msgType) != *conn.Filters.Type {
+				continue
+			} else if msgType, ok := filterMessage["type"].(int); ok && msgType != *conn.Filters.Type {
 				continue
 			}
 		}
 
+		jsonBytes, err := json.Marshal(payload)
+		if err != nil {
+			continue
+		}
+		jsonStr := string(jsonBytes)
 		conn := conn
 		go func() {
 			select {
 			case <-conn.Done:
 				return
 			default:
-				fmt.Fprintf(conn.W, "event: %s\ndata: %s\n\n", eventType, jsonStr)
+				fmt.Fprintf(conn.W, "event: %s\ndata: %s\n\n", sseEventType, jsonStr)
 				conn.Flusher.Flush()
 			}
 		}()
 	}
 
-	// Fan out to WS event connections
+	// Existing WS chat-event behavior remains user-scoped and unchanged.
 	for _, conn := range s.SSEManager.GetWSEvents(clientID) {
 		if conn.Channel != "chat-events" {
 			continue
@@ -989,12 +1001,12 @@ func (s *Server) fanoutChatEvent(clientID string, data map[string]interface{}) {
 			continue
 		}
 		if conn.Filters.Speaker != "" {
-			if speaker, ok := data["speaker"].(string); ok && speaker != conn.Filters.Speaker {
+			if speaker, ok := message["speaker"].(string); ok && speaker != conn.Filters.Speaker {
 				continue
 			}
 		}
 		if conn.Filters.Type != nil {
-			if msgType, ok := data["type"].(float64); ok && int(msgType) != *conn.Filters.Type {
+			if msgType, ok := message["type"].(float64); ok && int(msgType) != *conn.Filters.Type {
 				continue
 			}
 		}

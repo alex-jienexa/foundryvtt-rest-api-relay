@@ -18,7 +18,7 @@ Create a key in the Relay dashboard and grant only:
 
 Do not grant `chat:write` unless the integration genuinely needs to delete chat messages or flush chat history. `chat:write` remains accepted for sending for backward compatibility, but it also authorizes `DELETE /chat/{messageId}` and `DELETE /chat`.
 
-For each Foundry world the bot should observe, bind the key to that client and to the Foundry user whose view of chat should be streamed. With per-client bindings, make sure the selected client has a corresponding user ID entry. A chat subscription without both bindings is rejected. The user binding is also used to filter the event stream; do not use an unbound GM-level stream for a public Discord channel.
+For ordinary user-scoped subscriptions, bind the key to both the Foundry client and the user whose view should be streamed. For a public Discord channel where a dedicated non-GM Foundry user is unavailable, use the Relay's explicit public-only mode instead: bind the key to exactly one client, and add `publicOnly=true` to the SSE URL. This mode does not impersonate a GM or trust the `userId` query parameter. It applies a server-side allowlist and forwards only explicitly public, non-roll, plain-text create events.
 
 Keep the key only in the bridge's server-side secret store. Never put it in a browser bundle, Discord embed, public repository, bot command output, or client-side configuration.
 
@@ -34,7 +34,7 @@ export FOUNDRY_CLIENT_ID="your-client-id"
 curl --fail-with-body --no-buffer \
   -H "x-api-key: ${RELAY_API_KEY}" \
   -H "Accept: text/event-stream" \
-  "${RELAY_URL}/chat/subscribe?clientId=${FOUNDRY_CLIENT_ID}"
+  "${RELAY_URL}/chat/subscribe?clientId=${FOUNDRY_CLIENT_ID}&publicOnly=true"
 ```
 
 The endpoint accepts optional filters:
@@ -42,7 +42,7 @@ The endpoint accepts optional filters:
 - `speaker` — speaker name or actor ID;
 - `type` — Foundry message type (0=OOC, 1=IC, 2=Emote, 3=Whisper, 4=Roll);
 - `whisperOnly=true` — only whisper messages;
-- `userId` — requested Foundry user ID; if supplied with a bound key, it must match the key's user binding. It can normally be omitted because the Relay resolves the bound user.
+- `userId` — requested Foundry user ID for normal user-scoped subscriptions. In `publicOnly=true` mode it is ignored for filtering (it may remain in older client URLs for compatibility).
 
 The stream starts with an SSE `connected` event containing the client ID. Keepalive comments are sent periodically (15 seconds). Parse the stream as SSE, not as newline-delimited JSON: an event consists of `event:` and one or more `data:` lines, terminated by a blank line. The `data` value contains the event payload.
 
@@ -116,7 +116,9 @@ A disconnected stream is not a durable queue and does not replay events missed w
 
 Use the scoped SSE endpoint for Discord forwarding. The consumer WebSocket `chat-events` channel currently has no per-user filter; the Relay therefore rejects that channel for scoped API keys. Do not work around this by using a master key or by subscribing to the unfiltered channel and attempting to redact messages in Discord after receipt.
 
-Treat whisper events as private. The Relay's user-scoped chat subscription is the intended boundary for which user may receive a message. The bridge should not forward a whisper to a public Discord channel. If whisper forwarding is a requirement, route only to a private Discord destination whose membership and access policy correspond to the intended Foundry recipients.
+In `publicOnly=true` mode, the Relay forwards only `eventType=create` events with an explicitly empty `whisper` array, `blind=false`, `isRoll=false`, a supported ordinary chat type (OOC, IC, or emote), and plain-text `content`. Missing or malformed metadata, whispers, blind messages, rolls, updates/deletes, HTML/rich content, and unknown fields are rejected or omitted. The outgoing payload is rebuilt from an allowlist; arbitrary flags, Item data, and roll data are not forwarded. A user ID in the URL does not widen visibility and is ignored by this mode.
+
+The public-only key must be bound to exactly one Foundry client. It may also retain a user binding, but the public-only filter does not use that identity. If the key has no user binding, this is the only supported way to subscribe to chat events.
 
 ## 3. Send Discord messages into Foundry
 
@@ -164,7 +166,7 @@ If the bridge both receives Foundry chat and sends Discord chat into Foundry:
 ## 5. Production checklist
 
 - [ ] Use HTTPS for the Relay URL and keep the API key in server-side secret storage.
-- [ ] Use a dedicated scoped key with `chat:send` and `chat:subscribe`, plus client/user bindings.
+- [ ] Use a dedicated scoped key with `chat:send` and `chat:subscribe`, bound to exactly one client for `publicOnly=true` (or to one client and one user for ordinary user-scoped subscriptions).
 - [ ] Do not grant `chat:write`, `execute-js`, or unrelated scopes unless required.
 - [ ] Confirm the selected Foundry user and the Discord destination's audience.
 - [ ] Verify that whisper/private messages are not forwarded to public channels.
@@ -176,6 +178,6 @@ If the bridge both receives Foundry chat and sends Discord chat into Foundry:
 
 - `GET /chat` requires `chat:read`.
 - `POST /chat` accepts `chat:send` or `chat:write`.
-- `GET /chat/subscribe` accepts `chat:subscribe` or legacy `events:subscribe`, and additionally requires the scoped client/user binding.
+- `GET /chat/subscribe` accepts `chat:subscribe` or legacy `events:subscribe`; ordinary scoped subscriptions require client/user bindings, while `publicOnly=true` requires exactly one client binding and enforces the strict public-text allowlist.
 - `DELETE /chat/{messageId}` and `DELETE /chat` require `chat:write`.
 - Scoped API-key requests sent to `/ws/api` are checked per message type. Unknown WebSocket actions are denied for scoped keys until an explicit scope mapping is added. Master and connection-token authentication retain their existing unrestricted behavior.

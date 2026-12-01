@@ -52,6 +52,15 @@ func sseSubscribeHandler(w http.ResponseWriter, r *http.Request, mgr *ws.ClientM
 
 	// Ownership and scoped-key checks apply before creating any event subscription.
 	reqCtx := helpers.GetRequestContext(r)
+	publicOnly := false
+	if eventType == "chat" {
+		rawPublicOnly := r.URL.Query().Get("publicOnly")
+		if rawPublicOnly != "" && rawPublicOnly != "true" {
+			helpers.WriteError(w, http.StatusBadRequest, "publicOnly must be true when specified")
+			return
+		}
+		publicOnly = rawPublicOnly == "true"
+	}
 	if reqCtx != nil && reqCtx.MasterAPIKey != "" && client.APIKey() != reqCtx.MasterAPIKey {
 		helpers.WriteError(w, http.StatusForbidden, "Access denied")
 		return
@@ -61,8 +70,12 @@ func sseSubscribeHandler(w http.ResponseWriter, r *http.Request, mgr *ws.ClientM
 		helpers.WriteError(w, http.StatusForbidden, "Requested client or user is outside the scoped API key")
 		return
 	}
-	if eventType == "chat" && reqCtx != nil && reqCtx.ScopedKey != nil && !hasSSEChatScopes(reqCtx, clientID) {
-		helpers.WriteError(w, http.StatusForbidden, "Chat subscriptions require an API key scoped to one client and one non-GM user")
+	if eventType == "chat" && reqCtx != nil && reqCtx.ScopedKey != nil && !hasSSEChatScopes(reqCtx, clientID, publicOnly) {
+		if publicOnly {
+			helpers.WriteError(w, http.StatusForbidden, "Public-only chat subscriptions require a key bound to exactly one client")
+		} else {
+			helpers.WriteError(w, http.StatusForbidden, "Chat subscriptions require an API key scoped to one client and one user, or publicOnly=true with a single client binding")
+		}
 		return
 	}
 
@@ -241,7 +254,14 @@ func sseSubscribeHandler(w http.ResponseWriter, r *http.Request, mgr *ws.ClientM
 		}
 
 	case "chat":
-		filters := helpers.SSEFilters{UserID: userID}
+		filters := helpers.SSEFilters{UserID: userID, PublicOnly: publicOnly}
+		if publicOnly {
+			// Public-only mode applies a stricter server-side allowlist and does
+			// not use a caller-supplied or GM user identity for visibility.
+			// userId may remain in older client URLs for compatibility, but is
+			// deliberately ignored for public-only event filtering.
+			filters.UserID = ""
+		}
 		if s := r.URL.Query().Get("speaker"); s != "" {
 			filters.Speaker = s
 		}
@@ -320,7 +340,7 @@ func resolveSSEUserID(r *http.Request, clientID string) (string, bool) {
 	return scopedUserID, true
 }
 
-func hasSSEChatScopes(reqCtx *helpers.RequestContext, clientID string) bool {
+func hasSSEChatScopes(reqCtx *helpers.RequestContext, clientID string, publicOnly bool) bool {
 	if reqCtx == nil || reqCtx.ScopedKey == nil {
 		return false
 	}
@@ -334,9 +354,23 @@ func hasSSEChatScopes(reqCtx *helpers.RequestContext, clientID string) bool {
 			}
 		}
 	}
+	if !hasClientScope {
+		return false
+	}
+
+	if publicOnly {
+		// Public-only mode deliberately removes the user binding requirement,
+		// but the key must be restricted to exactly this one Foundry client.
+		if key.ScopedClientID != "" {
+			return len(key.ScopedClientIDs) == 0 ||
+				(len(key.ScopedClientIDs) == 1 && key.ScopedClientIDs[0] == clientID)
+		}
+		return len(key.ScopedClientIDs) == 1 && key.ScopedClientIDs[0] == clientID
+	}
+
 	hasUserScope := key.ScopedUserID != ""
 	if len(key.ScopedUserIDs) > 0 {
 		hasUserScope = key.ScopedUserIDs[clientID] != ""
 	}
-	return hasClientScope && hasUserScope
+	return hasUserScope
 }

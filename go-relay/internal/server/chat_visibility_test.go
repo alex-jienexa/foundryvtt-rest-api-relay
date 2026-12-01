@@ -64,3 +64,159 @@ func TestFanoutChatEventDoesNotSendOtherUsersWhispersToScopedSubscriber(t *testi
 		})
 	}
 }
+
+func publicTextChatEvent() map[string]interface{} {
+	return map[string]interface{}{
+		"eventType": "create",
+		"id":        "message-1",
+		"type":      float64(0),
+		"content":   "Hello, Westmarch!",
+		"speaker":   "Test Speaker",
+		"whisper":   []interface{}{},
+		"blind":     false,
+		"isRoll":    false,
+		"flags":     map[string]interface{}{"module": map[string]interface{}{"secret": "must-not-leak"}},
+		"roll":      map[string]interface{}{"total": 42},
+	}
+}
+
+func TestPublicChatEventPayloadFailsClosed(t *testing.T) {
+	tests := []struct {
+		name   string
+		mutate func(map[string]interface{})
+	}{
+		{name: "missing event type", mutate: func(d map[string]interface{}) { delete(d, "eventType") }},
+		{name: "update event", mutate: func(d map[string]interface{}) { d["eventType"] = "update" }},
+		{name: "delete event", mutate: func(d map[string]interface{}) { d["eventType"] = "delete" }},
+		{name: "missing whisper", mutate: func(d map[string]interface{}) { delete(d, "whisper") }},
+		{name: "null whisper", mutate: func(d map[string]interface{}) { d["whisper"] = nil }},
+		{name: "malformed whisper", mutate: func(d map[string]interface{}) { d["whisper"] = "public" }},
+		{name: "whisper recipient", mutate: func(d map[string]interface{}) { d["whisper"] = []interface{}{"gm"} }},
+		{name: "missing blind", mutate: func(d map[string]interface{}) { delete(d, "blind") }},
+		{name: "blind message", mutate: func(d map[string]interface{}) { d["blind"] = true }},
+		{name: "malformed blind", mutate: func(d map[string]interface{}) { d["blind"] = "false" }},
+		{name: "missing isRoll", mutate: func(d map[string]interface{}) { delete(d, "isRoll") }},
+		{name: "roll message", mutate: func(d map[string]interface{}) { d["isRoll"] = true }},
+		{name: "missing type", mutate: func(d map[string]interface{}) { delete(d, "type") }},
+		{name: "whisper type", mutate: func(d map[string]interface{}) { d["type"] = float64(3) }},
+		{name: "roll type", mutate: func(d map[string]interface{}) { d["type"] = float64(4) }},
+		{name: "unknown type", mutate: func(d map[string]interface{}) { d["type"] = float64(99) }},
+		{name: "missing content", mutate: func(d map[string]interface{}) { delete(d, "content") }},
+		{name: "non-text content", mutate: func(d map[string]interface{}) { d["content"] = map[string]interface{}{"text": "hello"} }},
+		{name: "empty content", mutate: func(d map[string]interface{}) { d["content"] = "  " }},
+		{name: "rich html content", mutate: func(d map[string]interface{}) { d["content"] = "<p>Hello</p>" }},
+		{name: "item card content", mutate: func(d map[string]interface{}) { d["content"] = "<div class='item-card'>Sword</div>" }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			data := publicTextChatEvent()
+			test.mutate(data)
+			if payload, ok := publicChatEventPayload(data); ok {
+				t.Fatalf("publicChatEventPayload unexpectedly accepted event: %#v", payload)
+			}
+		})
+	}
+}
+
+func TestPublicChatEventPayloadAllowlist(t *testing.T) {
+	payload, ok := publicChatEventPayload(publicTextChatEvent())
+	if !ok {
+		t.Fatal("expected ordinary public text event to pass")
+	}
+	envelope, ok := payload["data"].(map[string]interface{})
+	if !ok || envelope["eventType"] != "create" {
+		t.Fatalf("unexpected public event envelope: %#v", payload)
+	}
+	message, ok := envelope["data"].(map[string]interface{})
+	if !ok || message["content"] != "Hello, Westmarch!" {
+		t.Fatalf("unexpected sanitized message: %#v", payload)
+	}
+	if _, exists := message["flags"]; exists {
+		t.Fatal("arbitrary flags must not be forwarded")
+	}
+	if _, exists := message["roll"]; exists {
+		t.Fatal("roll/document data must not be forwarded")
+	}
+	if message["isRoll"] != false || message["blind"] != false {
+		t.Fatalf("privacy markers missing from sanitized payload: %#v", payload)
+	}
+}
+
+func TestFanoutChatEventPublicOnlySuppressesPrivateAndRichEvents(t *testing.T) {
+	tests := []struct {
+		name   string
+		mutate func(map[string]interface{})
+	}{
+		{name: "whisper", mutate: func(d map[string]interface{}) { d["whisper"] = []interface{}{"player-2"} }},
+		{name: "blind", mutate: func(d map[string]interface{}) { d["blind"] = true }},
+		{name: "roll", mutate: func(d map[string]interface{}) { d["isRoll"] = true }},
+		{name: "update", mutate: func(d map[string]interface{}) { d["eventType"] = "update" }},
+		{name: "rich content", mutate: func(d map[string]interface{}) { d["content"] = "<p>secret</p>" }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			manager := helpers.NewSSEManager()
+			recorder := httptest.NewRecorder()
+			done := make(chan struct{})
+			defer close(done)
+			manager.AddChatSSE(&helpers.SSEConnection{
+				W: recorder, Flusher: recorder, ClientID: "world-1",
+				Filters: helpers.SSEFilters{PublicOnly: true}, Done: done,
+			})
+			server := &Server{SSEManager: manager}
+			data := publicTextChatEvent()
+			test.mutate(data)
+			server.fanoutChatEvent("world-1", data)
+			if recorder.Body.Len() != 0 {
+				t.Fatalf("non-public event was forwarded: %s", recorder.Body.String())
+			}
+		})
+	}
+}
+
+func TestPublicChatEventPayloadUnwrapsActualFoundryModuleEnvelope(t *testing.T) {
+	wrapped := map[string]interface{}{
+		"type": "chat-event",
+		"data": map[string]interface{}{
+			"eventType": "create",
+			"data":      publicTextChatEvent(),
+		},
+	}
+	payload, ok := publicChatEventPayload(wrapped)
+	if !ok {
+		t.Fatal("expected actual Foundry module chat-event envelope to pass")
+	}
+	envelope, ok := payload["data"].(map[string]interface{})
+	if !ok || envelope["eventType"] != "create" {
+		t.Fatalf("unexpected event envelope: %#v", payload)
+	}
+	message, ok := envelope["data"].(map[string]interface{})
+	if !ok || message["content"] != "Hello, Westmarch!" {
+		t.Fatalf("unexpected sanitized message: %#v", payload)
+	}
+	if _, exists := message["flags"]; exists {
+		t.Fatal("Foundry flags must not be included in the forwarded payload")
+	}
+}
+
+func TestPublicOnlyFanoutRejectsWhisperInActualFoundryEnvelope(t *testing.T) {
+	manager := helpers.NewSSEManager()
+	recorder := httptest.NewRecorder()
+	done := make(chan struct{})
+	defer close(done)
+	manager.AddChatSSE(&helpers.SSEConnection{
+		W: recorder, Flusher: recorder, ClientID: "world-1",
+		Filters: helpers.SSEFilters{PublicOnly: true}, Done: done,
+	})
+	message := publicTextChatEvent()
+	message["whisper"] = []interface{}{"gm-user"}
+	wrapped := map[string]interface{}{
+		"type": "chat-event",
+		"data": map[string]interface{}{"eventType": "create", "data": message},
+	}
+	server := &Server{SSEManager: manager}
+	server.fanoutChatEvent("world-1", wrapped)
+	if recorder.Body.Len() != 0 {
+		t.Fatalf("Foundry whisper envelope was forwarded: %s", recorder.Body.String())
+	}
+}
