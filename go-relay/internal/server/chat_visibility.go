@@ -127,21 +127,44 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 		return nil, false
 	}
 
-	var messageType int
-	switch value := message["type"].(type) {
-	case float64:
-		messageType = int(value)
-		if float64(messageType) != value {
-			return nil, false
-		}
-	case int:
-		messageType = value
-	default:
+	// Foundry V14 separates the ChatMessage document type ("base") from
+	// its presentation style (style). The legacy numeric "type" values are
+	// not present in V14 ChatMessage documents; ordinary OOC messages are
+	// represented as type="base", style=1. Keep accepting the legacy shape
+	// for compatibility with older module versions.
+	messageType, hasMessageType := message["type"]
+	if !hasMessageType {
 		return nil, false
 	}
-	// The Discord bridge currently accepts only Foundry's ordinary OOC/base
-	// message type. Do not silently coerce IC, emote, whisper or roll messages.
-	if messageType != 0 {
+	if legacyType, ok := messageType.(float64); ok {
+		if legacyType != 0 {
+			return nil, false
+		}
+	} else if legacyType, ok := messageType.(int); ok {
+		if legacyType != 0 {
+			return nil, false
+		}
+	} else if documentType, ok := messageType.(string); ok {
+		if documentType != "base" {
+			return nil, false
+		}
+		style, ok := message["style"]
+		if !ok {
+			return nil, false
+		}
+		switch value := style.(type) {
+		case float64:
+			if value != 1 {
+				return nil, false
+			}
+		case int:
+			if value != 1 {
+				return nil, false
+			}
+		default:
+			return nil, false
+		}
+	} else {
 		return nil, false
 	}
 
