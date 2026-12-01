@@ -222,7 +222,7 @@ func TestPublicChatEventPayloadAcceptsObservedV14PublicAndCharacterMessages(t *t
 						"content": "<p>Привет!</p>", "whisper": []interface{}{},
 						"isRoll": false, "rolls": []interface{}{},
 						"speaker": test.speaker,
-						"author": map[string]interface{}{"id": "player-1", "name": "Player One"},
+						"author":  map[string]interface{}{"id": "player-1", "name": "Player One"},
 					},
 				},
 			}
@@ -247,7 +247,7 @@ func TestPublicChatEventPayloadStillRejectsObservedPrivateV14MessageWithoutBlind
 	message := map[string]interface{}{
 		"id": "private-v14", "type": "base", "content": "secret",
 		"whisper": []interface{}{"gm-user", "other-user"},
-		"isRoll": false, "rolls": []interface{}{},
+		"isRoll":  false, "rolls": []interface{}{},
 	}
 	wrapped := map[string]interface{}{
 		"type": "chat-event",
