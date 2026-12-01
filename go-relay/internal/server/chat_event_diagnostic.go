@@ -25,6 +25,7 @@ func logIncomingChatEventStructure(clientID string, data map[string]interface{})
 		log.Warn().Err(err).Str("clientId", clientID).Msg("Could not encode incoming chat event structure")
 		return
 	}
+	originalBytes := len(encoded)
 	truncated := false
 	if len(encoded) > maxChatEventDiagnosticBytes {
 		encoded = encoded[:maxChatEventDiagnosticBytes]
