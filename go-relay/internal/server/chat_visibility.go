@@ -139,8 +139,9 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 	default:
 		return nil, false
 	}
-	// OOC, IC and emote messages are the only supported ordinary text types.
-	if messageType < 0 || messageType > 2 {
+	// The Discord bridge currently accepts only Foundry's ordinary OOC/base
+	// message type. Do not silently coerce IC, emote, whisper or roll messages.
+	if messageType != 0 {
 		return nil, false
 	}
 
@@ -157,15 +158,17 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 	// Do not forward arbitrary fields from the GM-visible event. In particular,
 	// never pass unknown nested data, flags, roll data, or document payloads.
 	payload := map[string]interface{}{
-		"eventType": "create",
-		"type":      messageType,
-		"content":   content,
-		"whisper":   []interface{}{},
-		"blind":     false,
-		"isRoll":    false,
+		"id":      "",
+		"type":    "base",
+		"content": content,
+		"whisper": []string{},
+		"blind":   false,
+		"isRoll":  false,
 	}
 	if id, ok := message["id"].(string); ok && id != "" {
 		payload["id"] = id
+	} else {
+		return nil, false
 	}
 	if speaker, ok := message["speaker"].(string); ok && speaker != "" {
 		payload["speaker"] = speaker
@@ -190,11 +193,7 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 	if timestamp, ok := message["timestamp"].(float64); ok {
 		payload["timestamp"] = timestamp
 	}
-	return map[string]interface{}{
-		"type": "chat-event",
-		"data": map[string]interface{}{
-			"eventType": "create",
-			"data":      payload,
-		},
-	}, true
+	// The SSE consumer expects the flattened ChatMessage shape (not the
+	// module's outer WebSocket event envelope).
+	return payload, true
 }
