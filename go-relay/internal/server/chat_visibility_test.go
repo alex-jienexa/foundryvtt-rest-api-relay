@@ -100,7 +100,10 @@ func TestPublicChatEventPayloadFailsClosed(t *testing.T) {
 		{name: "missing type", mutate: func(d map[string]interface{}) { delete(d, "type") }},
 		{name: "whisper type", mutate: func(d map[string]interface{}) { d["type"] = float64(3) }},
 		{name: "roll type", mutate: func(d map[string]interface{}) { d["type"] = float64(4) }},
+		{name: "IC type not supported", mutate: func(d map[string]interface{}) { d["type"] = float64(1) }},
+		{name: "emote type not supported", mutate: func(d map[string]interface{}) { d["type"] = float64(2) }},
 		{name: "unknown type", mutate: func(d map[string]interface{}) { d["type"] = float64(99) }},
+		{name: "missing message id", mutate: func(d map[string]interface{}) { delete(d, "id") }},
 		{name: "missing content", mutate: func(d map[string]interface{}) { delete(d, "content") }},
 		{name: "non-text content", mutate: func(d map[string]interface{}) { d["content"] = map[string]interface{}{"text": "hello"} }},
 		{name: "empty content", mutate: func(d map[string]interface{}) { d["content"] = "  " }},
@@ -123,22 +126,20 @@ func TestPublicChatEventPayloadAllowlist(t *testing.T) {
 	if !ok {
 		t.Fatal("expected ordinary public text event to pass")
 	}
-	envelope, ok := payload["data"].(map[string]interface{})
-	if !ok || envelope["eventType"] != "create" {
-		t.Fatalf("unexpected public event envelope: %#v", payload)
-	}
-	message, ok := envelope["data"].(map[string]interface{})
-	if !ok || message["content"] != "Hello, Westmarch!" {
+	if payload["content"] != "Hello, Westmarch!" || payload["type"] != "base" || payload["id"] != "message-1" {
 		t.Fatalf("unexpected sanitized message: %#v", payload)
 	}
-	if _, exists := message["flags"]; exists {
+	if _, exists := payload["flags"]; exists {
 		t.Fatal("arbitrary flags must not be forwarded")
 	}
-	if _, exists := message["roll"]; exists {
+	if _, exists := payload["roll"]; exists {
 		t.Fatal("roll/document data must not be forwarded")
 	}
-	if message["isRoll"] != false || message["blind"] != false {
+	if payload["isRoll"] != false || payload["blind"] != false {
 		t.Fatalf("privacy markers missing from sanitized payload: %#v", payload)
+	}
+	if whisper, ok := payload["whisper"].([]string); !ok || len(whisper) != 0 {
+		t.Fatalf("public whisper metadata not preserved: %#v", payload["whisper"])
 	}
 }
 
@@ -186,15 +187,10 @@ func TestPublicChatEventPayloadUnwrapsActualFoundryModuleEnvelope(t *testing.T) 
 	if !ok {
 		t.Fatal("expected actual Foundry module chat-event envelope to pass")
 	}
-	envelope, ok := payload["data"].(map[string]interface{})
-	if !ok || envelope["eventType"] != "create" {
-		t.Fatalf("unexpected event envelope: %#v", payload)
+	if payload["content"] != "Hello, Westmarch!" || payload["type"] != "base" {
+		t.Fatalf("unexpected flattened message: %#v", payload)
 	}
-	message, ok := envelope["data"].(map[string]interface{})
-	if !ok || message["content"] != "Hello, Westmarch!" {
-		t.Fatalf("unexpected sanitized message: %#v", payload)
-	}
-	if _, exists := message["flags"]; exists {
+	if _, exists := payload["flags"]; exists {
 		t.Fatal("Foundry flags must not be included in the forwarded payload")
 	}
 }
