@@ -50,11 +50,19 @@ func sseSubscribeHandler(w http.ResponseWriter, r *http.Request, mgr *ws.ClientM
 	defer unregister()
 	r = r.WithContext(ctx)
 
-	// Ownership check: the requesting API key must own this client.
-	// This prevents one user from subscribing to another user's real-time events.
+	// Ownership and scoped-key checks apply before creating any event subscription.
 	reqCtx := helpers.GetRequestContext(r)
 	if reqCtx != nil && reqCtx.MasterAPIKey != "" && client.APIKey() != reqCtx.MasterAPIKey {
 		helpers.WriteError(w, http.StatusForbidden, "Access denied")
+		return
+	}
+	userID, scopeAllowed := resolveSSEUserID(r, clientID)
+	if !scopeAllowed {
+		helpers.WriteError(w, http.StatusForbidden, "Requested client or user is outside the scoped API key")
+		return
+	}
+	if eventType == "chat" && reqCtx != nil && reqCtx.ScopedKey != nil && !hasSSEChatScopes(reqCtx, clientID) {
+		helpers.WriteError(w, http.StatusForbidden, "Chat subscriptions require an API key scoped to one client and one non-GM user")
 		return
 	}
 
@@ -202,10 +210,7 @@ func sseSubscribeHandler(w http.ResponseWriter, r *http.Request, mgr *ws.ClientM
 		}
 
 	case "roll":
-		filters := helpers.RollSSEFilters{}
-		if uid := r.URL.Query().Get("userId"); uid != "" {
-			filters.UserID = uid
-		}
+		filters := helpers.RollSSEFilters{UserID: userID}
 
 		conn := &helpers.RollSSEConnection{
 			W: w, Flusher: flusher, ClientID: clientID, Filters: filters, Done: r.Context().Done(),
@@ -236,7 +241,7 @@ func sseSubscribeHandler(w http.ResponseWriter, r *http.Request, mgr *ws.ClientM
 		}
 
 	case "chat":
-		filters := helpers.SSEFilters{}
+		filters := helpers.SSEFilters{UserID: userID}
 		if s := r.URL.Query().Get("speaker"); s != "" {
 			filters.Speaker = s
 		}
@@ -248,10 +253,6 @@ func sseSubscribeHandler(w http.ResponseWriter, r *http.Request, mgr *ws.ClientM
 		if r.URL.Query().Get("whisperOnly") == "true" {
 			filters.WhisperOnly = true
 		}
-		if uid := r.URL.Query().Get("userId"); uid != "" {
-			filters.UserID = uid
-		}
-
 		conn := &helpers.SSEConnection{
 			W: w, Flusher: flusher, ClientID: clientID, Filters: filters, Done: r.Context().Done(),
 		}
@@ -285,4 +286,59 @@ func sseSubscribeHandler(w http.ResponseWriter, r *http.Request, mgr *ws.ClientM
 func mustJSON(v interface{}) string {
 	b, _ := json.Marshal(v)
 	return string(b)
+}
+
+
+func resolveSSEUserID(r *http.Request, clientID string) (string, bool) {
+	requestedUserID := r.URL.Query().Get("userId")
+	reqCtx := helpers.GetRequestContext(r)
+	if reqCtx == nil || reqCtx.ScopedKey == nil {
+		return requestedUserID, true
+	}
+
+	scopedKey := reqCtx.ScopedKey
+	if scopedKey.ScopedClientID != "" && scopedKey.ScopedClientID != clientID {
+		return "", false
+	}
+	if !scopedKey.CanAccessClient(clientID) {
+		return "", false
+	}
+
+	scopedUserID := scopedKey.ScopedUserID
+	if len(scopedKey.ScopedUserIDs) > 0 {
+		var exists bool
+		scopedUserID, exists = scopedKey.ScopedUserIDs[clientID]
+		if !exists || scopedUserID == "" {
+			return "", false
+		}
+	}
+	if scopedUserID == "" {
+		return requestedUserID, true
+	}
+	if requestedUserID != "" && requestedUserID != scopedUserID {
+		return "", false
+	}
+	return scopedUserID, true
+}
+
+
+func hasSSEChatScopes(reqCtx *helpers.RequestContext, clientID string) bool {
+	if reqCtx == nil || reqCtx.ScopedKey == nil {
+		return false
+	}
+	key := reqCtx.ScopedKey
+	hasClientScope := key.ScopedClientID == clientID
+	if !hasClientScope {
+		for _, scopedClientID := range key.ScopedClientIDs {
+			if scopedClientID == clientID {
+				hasClientScope = true
+				break
+			}
+		}
+	}
+	hasUserScope := key.ScopedUserID != ""
+	if len(key.ScopedUserIDs) > 0 {
+		hasUserScope = key.ScopedUserIDs[clientID] != ""
+	}
+	return hasClientScope && hasUserScope
 }

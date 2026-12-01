@@ -35,3 +35,29 @@ func RequireScope(scope string) func(http.Handler) http.Handler {
 		})
 	}
 }
+
+
+// RequireAnyScope returns middleware that accepts any one of the listed scopes.
+// Master-key users (ScopedKey == nil) pass through, matching RequireScope.
+func RequireAnyScope(scopes ...string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			reqCtx := helpers.GetRequestContext(r)
+			if reqCtx == nil {
+				helpers.WriteError(w, http.StatusUnauthorized, "Authentication required")
+				return
+			}
+			if reqCtx.ScopedKey == nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+			for _, scope := range scopes {
+				if reqCtx.ScopedKey.HasScope(scope) {
+					next.ServeHTTP(w, r)
+					return
+				}
+			}
+			helpers.WriteError(w, http.StatusForbidden, "API key lacks any accepted scope")
+		})
+	}
+}

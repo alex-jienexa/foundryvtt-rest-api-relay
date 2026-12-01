@@ -12,6 +12,8 @@ const (
 	ScopeRollRead        = "roll:read"
 	ScopeRollExecute     = "roll:execute"
 	ScopeChatRead        = "chat:read"
+	ScopeChatSend        = "chat:send"
+	ScopeChatSubscribe   = "chat:subscribe"
 	ScopeChatWrite       = "chat:write"
 	ScopeEncounterRead   = "encounter:read"
 	ScopeEncounterManage = "encounter:manage"
@@ -67,7 +69,7 @@ var DefaultScopes = []string{
 var AllScopes = []string{
 	ScopeEntityRead, ScopeEntityWrite,
 	ScopeRollRead, ScopeRollExecute,
-	ScopeChatRead, ScopeChatWrite,
+	ScopeChatRead, ScopeChatSend, ScopeChatSubscribe, ScopeChatWrite,
 	ScopeEncounterRead, ScopeEncounterManage,
 	ScopeMacroList, ScopeMacroExecute, ScopeMacroWrite,
 	ScopeSceneRead, ScopeSceneWrite,
