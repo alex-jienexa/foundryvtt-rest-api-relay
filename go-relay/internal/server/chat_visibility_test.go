@@ -253,7 +253,6 @@ func TestPublicChatPayloadPreservesOnlySafeAuthorAndSpeakerFields(t *testing.T) 
 	}
 }
 
-
 func TestPublicChatEventPayloadRejectsNonCreateFoundryEnvelopes(t *testing.T) {
 	for _, eventType := range []string{"update", "delete", "unknown"} {
 		t.Run(eventType, func(t *testing.T) {
