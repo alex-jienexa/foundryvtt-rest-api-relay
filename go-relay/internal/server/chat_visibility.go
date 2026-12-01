@@ -111,76 +111,99 @@ func foundryChatPlainText(content string) (string, bool) {
 }
 
 func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}, bool) {
+	payload, ok, _ := publicChatEventPayloadWithReason(data)
+	return payload, ok
+}
+
+// publicChatEventPayloadWithReason applies the public-chat allowlist and returns
+// a stable diagnostic reason when an event is rejected. Reasons deliberately
+// describe schema/validation failures only; message contents and private data
+// are never included in logs.
+func publicChatEventPayloadWithReason(data map[string]interface{}) (map[string]interface{}, bool, string) {
+	reject := func(reason string) (map[string]interface{}, bool, string) {
+		return nil, false, reason
+	}
 	if chatEventType(data) != "create" {
-		return nil, false
+		return reject("event_type_not_create")
 	}
 	message := chatEventMessage(data)
 	if message == nil {
-		return nil, false
+		return reject("message_payload_missing")
 	}
 
 	rawWhisper, ok := message["whisper"]
-	if !ok || rawWhisper == nil {
-		return nil, false
+	if !ok {
+		return reject("whisper_missing")
+	}
+	if rawWhisper == nil {
+		return reject("whisper_null")
 	}
 	switch recipients := rawWhisper.(type) {
 	case []interface{}:
 		if len(recipients) != 0 {
-			return nil, false
+			return reject("message_is_whisper")
 		}
 	case []string:
 		if len(recipients) != 0 {
-			return nil, false
+			return reject("message_is_whisper")
 		}
 	default:
-		return nil, false
+		return reject("whisper_invalid_type")
 	}
 
-	blind, ok := message["blind"].(bool)
-	if !ok || blind {
-		return nil, false
+	rawBlind, exists := message["blind"]
+	if !exists {
+		return reject("blind_missing")
 	}
+	blind, ok := rawBlind.(bool)
+	if !ok {
+		return reject("blind_invalid_type")
+	}
+	if blind {
+		return reject("message_is_blind")
+	}
+
 	// Foundry V14 separates the ChatMessage document type ("base") from
 	// its presentation style (style). The legacy numeric "type" values are
 	// not present in V14 ChatMessage documents; ordinary OOC messages are
 	// represented as type="base", style=1. Keep accepting the legacy shape
 	// for compatibility with older module versions.
 	messageType, hasMessageType := message["type"]
-	isV14 := false
 	if !hasMessageType {
-		return nil, false
+		return reject("message_type_missing")
 	}
+	isV14 := false
 	if legacyType, ok := messageType.(float64); ok {
 		if legacyType != 0 {
-			return nil, false
+			return reject("legacy_message_type_not_ooc")
 		}
 	} else if legacyType, ok := messageType.(int); ok {
 		if legacyType != 0 {
-			return nil, false
+			return reject("legacy_message_type_not_ooc")
 		}
 	} else if documentType, ok := messageType.(string); ok {
 		isV14 = true
 		if documentType != "base" {
-			return nil, false
+			return reject("v14_document_type_not_base")
 		}
-		style, ok := message["style"]
-		if !ok {
-			return nil, false
+		style, exists := message["style"]
+		if !exists {
+			return reject("v14_style_missing")
 		}
 		switch value := style.(type) {
 		case float64:
 			if value != 1 {
-				return nil, false
+				return reject("v14_style_not_ooc")
 			}
 		case int:
 			if value != 1 {
-				return nil, false
+				return reject("v14_style_not_ooc")
 			}
 		default:
-			return nil, false
+			return reject("v14_style_invalid_type")
 		}
 	} else {
-		return nil, false
+		return reject("message_type_invalid_type")
 	}
 
 	// V14 ChatMessage documents no longer expose the legacy isRoll boolean.
@@ -188,37 +211,40 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 	// when isRoll is absent. Legacy messages must explicitly say isRoll=false.
 	if rawIsRoll, exists := message["isRoll"]; exists {
 		isRoll, ok := rawIsRoll.(bool)
-		if !ok || isRoll {
-			return nil, false
+		if !ok {
+			return reject("is_roll_invalid_type")
+		}
+		if isRoll {
+			return reject("message_is_roll")
 		}
 	} else if isV14 {
 		rawRolls, exists := message["rolls"]
 		if !exists {
-			return nil, false
+			return reject("rolls_missing")
 		}
 		switch rolls := rawRolls.(type) {
 		case []interface{}:
 			if len(rolls) != 0 {
-				return nil, false
+				return reject("message_has_rolls")
 			}
 		case []string:
 			if len(rolls) != 0 {
-				return nil, false
+				return reject("message_has_rolls")
 			}
 		default:
-			return nil, false
+			return reject("rolls_invalid_type")
 		}
 	} else {
-		return nil, false
+		return reject("is_roll_missing")
 	}
 
 	rawContent, ok := message["content"].(string)
 	if !ok {
-		return nil, false
+		return reject("content_missing_or_not_string")
 	}
 	content, ok := foundryChatPlainText(rawContent)
 	if !ok {
-		return nil, false
+		return reject("content_not_plain_text_or_empty")
 	}
 
 	// Do not forward arbitrary fields from the GM-visible event. In particular,
@@ -236,7 +262,7 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 		id, _ = message["_id"].(string)
 	}
 	if id == "" {
-		return nil, false
+		return reject("message_id_missing")
 	}
 	payload["id"] = id
 	if speaker, ok := message["speaker"].(string); ok && speaker != "" {
@@ -264,5 +290,5 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 	}
 	// The SSE consumer expects the flattened ChatMessage shape (not the
 	// module's outer WebSocket event envelope).
-	return payload, true
+	return payload, true, ""
 }
