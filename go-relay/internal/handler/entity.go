@@ -838,6 +838,25 @@ func chatGet() helpers.APIRouteConfig {
 // @returns The created chat message
 func chatSend() helpers.APIRouteConfig {
 	return helpers.APIRouteConfig{Type: "chat-send",
+		BuildPayload: func(params helpers.Params, r *http.Request) map[string]interface{} {
+			payload := make(map[string]interface{}, len(params))
+			for key, value := range params {
+				if key == "clientId" || key == "type" {
+					continue
+				}
+				payload[key] = value
+			}
+
+			// The installed Foundry REST API module copies chatType directly
+			// into ChatMessage.type. Foundry V14 expects a document type string
+			// there ("base"), while the legacy public API accepts numeric
+			// chat styles. All supported legacy styles create a base ChatMessage;
+			// style selection is not exposed by this module's chat-send handler.
+			if chatType, ok := payload["chatType"].(float64); ok && chatType >= 0 && chatType <= 3 {
+				payload["chatType"] = "base"
+			}
+			return payload
+		},
 		RequiredParams: []helpers.ParamDef{
 			{Name: "content", From: []helpers.ParamSource{helpers.FromBody}, Type: helpers.TypeString, Required: true, Description: "The message content (supports HTML)"},
 		},
