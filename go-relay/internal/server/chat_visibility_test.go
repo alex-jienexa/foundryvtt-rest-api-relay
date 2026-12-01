@@ -1,8 +1,8 @@
 package server
 
 import (
-	"net/http/httptest"
 	"fmt"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/ThreeHats/foundryvtt-rest-api-relay/go-relay/internal/handler/helpers"
