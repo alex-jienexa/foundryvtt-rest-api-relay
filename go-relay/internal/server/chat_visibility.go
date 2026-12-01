@@ -1,6 +1,10 @@
 package server
 
-import "strings"
+import (
+	"html"
+	"regexp"
+	"strings"
+)
 
 // chatEventVisibleToUser enforces the userId filter for chat SSE/WS subscribers.
 // Public messages have an explicitly present empty whisper array. A private
@@ -92,6 +96,20 @@ func chatEventVisibleToUser(data map[string]interface{}, userID string) bool {
 // publicChatEventPayload returns a minimal, allowlisted payload only for
 // ordinary public text-message creation events. Every privacy or content
 // attribute must be explicit; unknown/missing metadata fails closed.
+var foundryChatSafeTags = regexp.MustCompile(`(?i)</?(?:p|br|strong|em|b|i|u|span)\s*/?>`)
+
+func foundryChatPlainText(content string) (string, bool) {
+	content = foundryChatSafeTags.ReplaceAllString(content, " ")
+	// Rich cards, links, images, and arbitrary markup are deliberately not
+	// forwarded. Only simple formatting wrappers are stripped.
+	if strings.ContainsAny(content, "<>") {
+		return "", false
+	}
+	content = html.UnescapeString(content)
+	content = strings.Join(strings.Fields(content), " ")
+	return content, strings.TrimSpace(content) != ""
+}
+
 func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}, bool) {
 	if chatEventType(data) != "create" {
 		return nil, false
@@ -122,11 +140,6 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 	if !ok || blind {
 		return nil, false
 	}
-	isRoll, ok := message["isRoll"].(bool)
-	if !ok || isRoll {
-		return nil, false
-	}
-
 	// Foundry V14 separates the ChatMessage document type ("base") from
 	// its presentation style (style). The legacy numeric "type" values are
 	// not present in V14 ChatMessage documents; ordinary OOC messages are
@@ -168,13 +181,37 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 		return nil, false
 	}
 
-	content, ok := message["content"].(string)
-	if !ok || strings.TrimSpace(content) == "" {
+	// V14 ChatMessage documents no longer expose the legacy isRoll boolean.
+	// For V14 base/OOC messages, require an explicitly empty rolls collection
+	// when isRoll is absent. Legacy messages must explicitly say isRoll=false.
+	if rawIsRoll, exists := message["isRoll"]; exists {
+		isRoll, ok := rawIsRoll.(bool)
+		if !ok || isRoll {
+			return nil, false
+		}
+	} else if documentType == "base" {
+		rawRolls, exists := message["rolls"]
+		if !exists {
+			return nil, false
+		}
+		switch rolls := rawRolls.(type) {
+		case []interface{}:
+			if len(rolls) != 0 { return nil, false }
+		case []string:
+			if len(rolls) != 0 { return nil, false }
+		default:
+			return nil, false
+		}
+	} else {
 		return nil, false
 	}
-	// Foundry rich content (HTML, Item cards, roll markup, etc.) is not part
-	// of this bridge. Reject markup rather than attempting to sanitize it.
-	if strings.ContainsAny(content, "<>") {
+
+	rawContent, ok := message["content"].(string)
+	if !ok {
+		return nil, false
+	}
+	content, ok := foundryChatPlainText(rawContent)
+	if !ok {
 		return nil, false
 	}
 
@@ -188,11 +225,14 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 		"blind":   false,
 		"isRoll":  false,
 	}
-	if id, ok := message["id"].(string); ok && id != "" {
-		payload["id"] = id
-	} else {
+	id, _ := message["id"].(string)
+	if id == "" {
+		id, _ = message["_id"].(string)
+	}
+	if id == "" {
 		return nil, false
 	}
+	payload["id"] = id
 	if speaker, ok := message["speaker"].(string); ok && speaker != "" {
 		payload["speaker"] = speaker
 	} else if speaker, ok := message["speaker"].(map[string]interface{}); ok {
