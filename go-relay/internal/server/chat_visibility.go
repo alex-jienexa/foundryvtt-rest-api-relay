@@ -146,6 +146,7 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 	// represented as type="base", style=1. Keep accepting the legacy shape
 	// for compatibility with older module versions.
 	messageType, hasMessageType := message["type"]
+	isV14 := false
 	if !hasMessageType {
 		return nil, false
 	}
@@ -158,6 +159,7 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 			return nil, false
 		}
 	} else if documentType, ok := messageType.(string); ok {
+		isV14 = true
 		if documentType != "base" {
 			return nil, false
 		}
@@ -189,7 +191,7 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 		if !ok || isRoll {
 			return nil, false
 		}
-	} else if documentType == "base" {
+	} else if isV14 {
 		rawRolls, exists := message["rolls"]
 		if !exists {
 			return nil, false
