@@ -6,9 +6,48 @@ import "strings"
 // Public messages have an explicitly present empty whisper array. A private
 // message is visible only to a listed recipient. Missing or malformed privacy
 // metadata is rejected for scoped subscribers.
+func chatEventMessage(data map[string]interface{}) map[string]interface{} {
+	if data == nil {
+		return nil
+	}
+	// The Foundry module sends {type:"chat-event", data:{eventType, data:message}}.
+	// Retain support for the older flattened event shape used by older modules
+	// and direct callers.
+	envelope := data
+	if nested, ok := data["data"].(map[string]interface{}); ok {
+		if _, hasEventType := nested["eventType"]; hasEventType {
+			envelope = nested
+		}
+	}
+	if message, ok := envelope["data"].(map[string]interface{}); ok {
+		return message
+	}
+	return envelope
+}
+
+// chatEventType extracts the hook event name from either the current wrapped
+// module event or the legacy flattened event shape.
+func chatEventType(data map[string]interface{}) string {
+	if data == nil {
+		return ""
+	}
+	envelope := data
+	if nested, ok := data["data"].(map[string]interface{}); ok {
+		if _, hasEventType := nested["eventType"]; hasEventType {
+			envelope = nested
+		}
+	}
+	eventType, _ := envelope["eventType"].(string)
+	return eventType
+}
+
 func chatEventVisibleToUser(data map[string]interface{}, userID string) bool {
 	if userID == "" {
 		return true
+	}
+	data = chatEventMessage(data)
+	if data == nil {
+		return false
 	}
 	if rawBlind, exists := data["blind"]; exists {
 		blind, ok := rawBlind.(bool)
@@ -54,11 +93,15 @@ func chatEventVisibleToUser(data map[string]interface{}, userID string) bool {
 // ordinary public text-message creation events. Every privacy or content
 // attribute must be explicit; unknown/missing metadata fails closed.
 func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}, bool) {
-	if data == nil || data["eventType"] != "create" {
+	if chatEventType(data) != "create" {
+		return nil, false
+	}
+	message := chatEventMessage(data)
+	if message == nil {
 		return nil, false
 	}
 
-	rawWhisper, ok := data["whisper"]
+	rawWhisper, ok := message["whisper"]
 	if !ok || rawWhisper == nil {
 		return nil, false
 	}
@@ -75,17 +118,17 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 		return nil, false
 	}
 
-	blind, ok := data["blind"].(bool)
+	blind, ok := message["blind"].(bool)
 	if !ok || blind {
 		return nil, false
 	}
-	isRoll, ok := data["isRoll"].(bool)
+	isRoll, ok := message["isRoll"].(bool)
 	if !ok || isRoll {
 		return nil, false
 	}
 
 	var messageType int
-	switch value := data["type"].(type) {
+	switch value := message["type"].(type) {
 	case float64:
 		messageType = int(value)
 		if float64(messageType) != value {
@@ -101,7 +144,7 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 		return nil, false
 	}
 
-	content, ok := data["content"].(string)
+	content, ok := message["content"].(string)
 	if !ok || strings.TrimSpace(content) == "" {
 		return nil, false
 	}
@@ -121,14 +164,20 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 		"blind":     false,
 		"isRoll":    false,
 	}
-	if id, ok := data["id"].(string); ok && id != "" {
+	if id, ok := message["id"].(string); ok && id != "" {
 		payload["id"] = id
 	}
-	if speaker, ok := data["speaker"].(string); ok && speaker != "" {
+	if speaker, ok := message["speaker"].(string); ok && speaker != "" {
 		payload["speaker"] = speaker
 	}
-	if timestamp, ok := data["timestamp"].(float64); ok {
+	if timestamp, ok := message["timestamp"].(float64); ok {
 		payload["timestamp"] = timestamp
 	}
-	return payload, true
+	return map[string]interface{}{
+		"type": "chat-event",
+		"data": map[string]interface{}{
+			"eventType": "create",
+			"data":      payload,
+		},
+	}, true
 }
