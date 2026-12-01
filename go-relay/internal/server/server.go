@@ -983,7 +983,7 @@ func (s *Server) fanoutChatEvent(clientID string, data map[string]interface{}) {
 			case <-conn.Done:
 				return
 			default:
-				fmt.Fprintf(conn.W, "event: %s\\ndata: %s\\n\\n", sseEventType, jsonStr)
+				fmt.Fprintf(conn.W, "event: %s\ndata: %s\n\n", sseEventType, jsonStr)
 				conn.Flusher.Flush()
 			}
 		}()
