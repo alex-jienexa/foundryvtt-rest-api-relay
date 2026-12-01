@@ -94,7 +94,6 @@ func TestHasSSEChatScopesRequiresBothClientAndUserBinding(t *testing.T) {
 	}
 }
 
-
 func TestHasSSEChatScopesAllowsPublicOnlyWithExactlyOneClientBinding(t *testing.T) {
 	tests := []struct {
 		name string
