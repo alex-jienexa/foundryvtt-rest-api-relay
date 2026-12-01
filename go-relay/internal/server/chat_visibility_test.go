@@ -339,3 +339,44 @@ func TestPublicChatEventPayloadAcceptsNativeFoundryV14Document(t *testing.T) {
 		t.Fatalf("unexpected normalized V14 metadata: %#v", payload)
 	}
 }
+
+
+func TestPublicChatEventPayloadReportsRejectionReason(t *testing.T) {
+	tests := []struct {
+		name   string
+		mutate func(map[string]interface{})
+		want   string
+	}{
+		{name: "event type", mutate: func(d map[string]interface{}) { d["eventType"] = "update" }, want: "event_type_not_create"},
+		{name: "missing whisper", mutate: func(d map[string]interface{}) { delete(d, "whisper") }, want: "whisper_missing"},
+		{name: "private whisper", mutate: func(d map[string]interface{}) { d["whisper"] = []interface{}{"gm"} }, want: "message_is_whisper"},
+		{name: "blind", mutate: func(d map[string]interface{}) { d["blind"] = true }, want: "message_is_blind"},
+		{name: "legacy non-OOC type", mutate: func(d map[string]interface{}) { d["type"] = float64(1) }, want: "legacy_message_type_not_ooc"},
+		{name: "empty content", mutate: func(d map[string]interface{}) { d["content"] = "  " }, want: "content_not_plain_text_or_empty"},
+		{name: "rich content", mutate: func(d map[string]interface{}) { d["content"] = "<a href=\"https://example.com\">hello</a>" }, want: "content_not_plain_text_or_empty"},
+		{name: "missing id", mutate: func(d map[string]interface{}) { delete(d, "id") }, want: "message_id_missing"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			data := publicTextChatEvent()
+			test.mutate(data)
+			_, ok, reason := publicChatEventPayloadWithReason(data)
+			if ok {
+				t.Fatal("expected event to be rejected")
+			}
+			if reason != test.want {
+				t.Fatalf("rejection reason = %q, want %q", reason, test.want)
+			}
+		})
+	}
+}
+
+func TestPublicChatEventPayloadAcceptsV14AndReportsNoReason(t *testing.T) {
+	data := publicTextChatEvent()
+	data["type"] = "base"
+	data["style"] = float64(1)
+	_, ok, reason := publicChatEventPayloadWithReason(data)
+	if !ok || reason != "" {
+		t.Fatalf("expected V14 public OOC message to pass without a reason; ok=%v reason=%q", ok, reason)
+	}
+}
