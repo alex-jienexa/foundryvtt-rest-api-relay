@@ -938,6 +938,8 @@ func (s *Server) notifyModuleChannelCount(clientID, channel string, count int) {
 
 // fanoutChatEvent sends chat events to all SSE and WS event subscribers for the client.
 func (s *Server) fanoutChatEvent(clientID string, data map[string]interface{}) {
+	// Capture the original event shape before any privacy/content filters run.
+	logIncomingChatEventStructure(clientID, data)
 	eventType := "chat-create"
 	if et := chatEventType(data); et != "" {
 		eventType = "chat-" + et
