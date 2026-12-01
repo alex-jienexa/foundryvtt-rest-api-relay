@@ -25,6 +25,8 @@ type SSEFilters struct {
 	Type        *int
 	WhisperOnly bool
 	UserID      string
+	// PublicOnly enables a strict allowlist for public, plain-text create events.
+	PublicOnly bool
 }
 
 // RollSSEConnection represents a Server-Sent Events connection for roll events.
