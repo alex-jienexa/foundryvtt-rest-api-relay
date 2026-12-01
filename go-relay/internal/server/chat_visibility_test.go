@@ -190,16 +190,71 @@ func TestPublicChatEventPayloadAcceptsFoundryV14BaseOOCMessage(t *testing.T) {
 	}
 }
 
-func TestPublicChatEventPayloadRejectsNonOOCFoundryV14Styles(t *testing.T) {
-	for _, style := range []float64{0, 2, 3, 4} {
+func TestPublicChatEventPayloadAcceptsV14PresentationStyles(t *testing.T) {
+	for _, style := range []float64{0, 1, 2, 3, 4} {
 		t.Run(fmt.Sprintf("style-%v", style), func(t *testing.T) {
 			data := publicTextChatEvent()
 			data["type"] = "base"
 			data["style"] = style
-			if payload, ok := publicChatEventPayload(data); ok {
-				t.Fatalf("non-OOC V14 style was accepted: %#v", payload)
+			if payload, ok := publicChatEventPayload(data); !ok {
+				t.Fatalf("public V14 base message with presentation style %v was rejected: %#v", style, payload)
 			}
 		})
+	}
+}
+
+func TestPublicChatEventPayloadAcceptsObservedV14PublicAndCharacterMessages(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		speaker    map[string]interface{}
+		wantAuthor string
+	}{
+		{name: "public message", speaker: map[string]interface{}{}, wantAuthor: "Player One"},
+		{name: "character message", speaker: map[string]interface{}{"actor": "Actor.secret", "alias": "Вихорь", "scene": "Scene.secret", "token": "Token.secret"}, wantAuthor: "[Вихорь (Player One)]"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			wrapped := map[string]interface{}{
+				"type": "chat-event",
+				"data": map[string]interface{}{
+					"eventType": "create",
+					"data": map[string]interface{}{
+						"id": "message-v14", "type": "base",
+						"content": "<p>Привет!</p>", "whisper": []interface{}{},
+						"isRoll": false, "rolls": []interface{}{},
+						"speaker": test.speaker,
+						"author": map[string]interface{}{"id": "player-1", "name": "Player One"},
+					},
+				},
+			}
+			payload, ok := publicChatEventPayload(wrapped)
+			if !ok {
+				t.Fatal("observed V14 message without blind/style fields should be accepted")
+			}
+			author, ok := payload["author"].(map[string]interface{})
+			if !ok || author["name"] != test.wantAuthor {
+				t.Fatalf("author name = %#v, want %q", payload["author"], test.wantAuthor)
+			}
+			if speaker, ok := payload["speaker"].(map[string]interface{}); ok {
+				if _, leaked := speaker["actor"]; leaked {
+					t.Fatal("speaker actor identifier must not be forwarded")
+				}
+			}
+		})
+	}
+}
+
+func TestPublicChatEventPayloadStillRejectsObservedPrivateV14MessageWithoutBlindFlag(t *testing.T) {
+	message := map[string]interface{}{
+		"id": "private-v14", "type": "base", "content": "secret",
+		"whisper": []interface{}{"gm-user", "other-user"},
+		"isRoll": false, "rolls": []interface{}{},
+	}
+	wrapped := map[string]interface{}{
+		"type": "chat-event",
+		"data": map[string]interface{}{"eventType": "create", "data": message},
+	}
+	if payload, ok := publicChatEventPayload(wrapped); ok {
+		t.Fatalf("private V14 message without blind field was accepted: %#v", payload)
 	}
 }
 
@@ -273,8 +328,8 @@ func TestPublicChatPayloadPreservesOnlySafeAuthorAndSpeakerFields(t *testing.T) 
 		t.Fatal("expected ordinary public message to pass")
 	}
 	author, ok := payload["author"].(map[string]interface{})
-	if !ok || author["id"] != "player-1" || author["name"] != "Player One" {
-		t.Fatalf("safe author fields missing: %#v", payload["author"])
+	if !ok || author["id"] != "player-1" || author["name"] != "[The Wanderer (Player One)]" {
+		t.Fatalf("safe author fields missing or character attribution not formatted: %#v", payload["author"])
 	}
 	if _, exists := author["role"]; exists {
 		t.Fatal("author role must not be forwarded")
