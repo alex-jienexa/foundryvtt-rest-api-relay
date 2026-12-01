@@ -60,10 +60,6 @@ func sseSubscribeHandler(w http.ResponseWriter, r *http.Request, mgr *ws.ClientM
 			return
 		}
 		publicOnly = rawPublicOnly == "true"
-		if publicOnly && r.URL.Query().Get("userId") != "" {
-			helpers.WriteError(w, http.StatusBadRequest, "userId must be omitted for public-only subscriptions")
-			return
-		}
 	}
 	if reqCtx != nil && reqCtx.MasterAPIKey != "" && client.APIKey() != reqCtx.MasterAPIKey {
 		helpers.WriteError(w, http.StatusForbidden, "Access denied")
@@ -262,6 +258,8 @@ func sseSubscribeHandler(w http.ResponseWriter, r *http.Request, mgr *ws.ClientM
 		if publicOnly {
 			// Public-only mode applies a stricter server-side allowlist and does
 			// not use a caller-supplied or GM user identity for visibility.
+			// userId may remain in older client URLs for compatibility, but is
+			// deliberately ignored for public-only event filtering.
 			filters.UserID = ""
 		}
 		if s := r.URL.Query().Get("speaker"); s != "" {
