@@ -65,7 +65,6 @@ func TestFanoutChatEventDoesNotSendOtherUsersWhispersToScopedSubscriber(t *testi
 	}
 }
 
-
 func publicTextChatEvent() map[string]interface{} {
 	return map[string]interface{}{
 		"eventType": "create",
