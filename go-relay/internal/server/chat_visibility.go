@@ -169,6 +169,23 @@ func publicChatEventPayload(data map[string]interface{}) (map[string]interface{}
 	}
 	if speaker, ok := message["speaker"].(string); ok && speaker != "" {
 		payload["speaker"] = speaker
+	} else if speaker, ok := message["speaker"].(map[string]interface{}); ok {
+		// Foundry serializes speaker as an object; retain only its public alias.
+		if alias, ok := speaker["alias"].(string); ok && alias != "" {
+			payload["speaker"] = map[string]interface{}{"alias": alias}
+		}
+	}
+	if author, ok := message["author"].(map[string]interface{}); ok {
+		safeAuthor := map[string]interface{}{}
+		if id, ok := author["id"].(string); ok && id != "" {
+			safeAuthor["id"] = id
+		}
+		if name, ok := author["name"].(string); ok && name != "" {
+			safeAuthor["name"] = name
+		}
+		if len(safeAuthor) > 0 {
+			payload["author"] = safeAuthor
+		}
 	}
 	if timestamp, ok := message["timestamp"].(float64); ok {
 		payload["timestamp"] = timestamp
