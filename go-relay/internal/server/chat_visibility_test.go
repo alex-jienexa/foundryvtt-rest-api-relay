@@ -252,3 +252,21 @@ func TestPublicChatPayloadPreservesOnlySafeAuthorAndSpeakerFields(t *testing.T) 
 		t.Fatalf("safe timestamp missing: %#v", payload["timestamp"])
 	}
 }
+
+
+func TestPublicChatEventPayloadRejectsNonCreateFoundryEnvelopes(t *testing.T) {
+	for _, eventType := range []string{"update", "delete", "unknown"} {
+		t.Run(eventType, func(t *testing.T) {
+			wrapped := map[string]interface{}{
+				"type": "chat-event",
+				"data": map[string]interface{}{
+					"eventType": eventType,
+					"data":      publicTextChatEvent(),
+				},
+			}
+			if payload, ok := publicChatEventPayload(wrapped); ok {
+				t.Fatalf("non-create Foundry event was accepted: %#v", payload)
+			}
+		})
+	}
+}
