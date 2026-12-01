@@ -315,17 +315,17 @@ func TestPublicChatEventPayloadAcceptsNativeFoundryV14Document(t *testing.T) {
 	data := map[string]interface{}{
 		"eventType": "create",
 		"data": map[string]interface{}{
-			"_id": "Bymz9enCqDRMgKXR",
-			"type": "base",
-			"style": float64(1),
-			"content": "<p>Ну привет</p>",
-			"whisper": []interface{}{},
-			"blind": false,
-			"rolls": []interface{}{},
-			"speaker": map[string]interface{}{"alias": "Test Speaker", "actor": "Actor.secret"},
+			"_id":       "Bymz9enCqDRMgKXR",
+			"type":      "base",
+			"style":     float64(1),
+			"content":   "<p>Ну привет</p>",
+			"whisper":   []interface{}{},
+			"blind":     false,
+			"rolls":     []interface{}{},
+			"speaker":   map[string]interface{}{"alias": "Test Speaker", "actor": "Actor.secret"},
 			"timestamp": float64(1796121661496),
-			"author": "1QIbSagkQ4oEC0Q1",
-			"flags": map[string]interface{}{"secret": true},
+			"author":    "1QIbSagkQ4oEC0Q1",
+			"flags":     map[string]interface{}{"secret": true},
 		},
 	}
 	payload, ok := publicChatEventPayload(data)
