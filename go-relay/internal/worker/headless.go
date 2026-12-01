@@ -230,12 +230,15 @@ type HeadlessManager struct {
 	// up users, credentials, and persist headless connection tokens.
 	headlessDeps *HeadlessDeps
 
-	// Shared browser
-	browserCtx    context.Context
-	browserCancel context.CancelFunc
-	allocCancel   context.CancelFunc
-	browserReady  bool
-	xvfbCmd       *exec.Cmd
+	// Shared browser. browserStartMu serializes lazy startup because the
+	// warm-up goroutine and request/watchdog paths can call ensureBrowser
+	// concurrently. Chrome must never be launched twice with the same profile.
+	browserStartMu sync.Mutex
+	browserCtx     context.Context
+	browserCancel  context.CancelFunc
+	allocCancel    context.CancelFunc
+	browserReady   bool
+	xvfbCmd        *exec.Cmd
 
 	// Request queuing: tracks in-flight launches per clientID
 	launchQueues   map[string]*launchQueue // clientID -> queue
@@ -483,6 +486,12 @@ func resolveRenderMode(configured string) string {
 // ensureBrowser starts the shared browser, selecting the best available render
 // mode and falling back to SwiftShader if the primary mode fails.
 func (m *HeadlessManager) ensureBrowser() error {
+	// WarmUpBrowser and session/watchdog requests may race during startup.
+	// Keep the readiness check and the complete launch/fallback sequence under
+	// one lock so only one Chrome process can use userDataDir at a time.
+	m.browserStartMu.Lock()
+	defer m.browserStartMu.Unlock()
+
 	if m.browserReady {
 		return nil
 	}
