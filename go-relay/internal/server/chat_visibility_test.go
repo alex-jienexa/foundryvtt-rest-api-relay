@@ -174,7 +174,6 @@ func TestFanoutChatEventPublicOnlySuppressesPrivateAndRichEvents(t *testing.T) {
 	}
 }
 
-
 func TestPublicChatEventPayloadUnwrapsActualFoundryModuleEnvelope(t *testing.T) {
 	wrapped := map[string]interface{}{
 		"type": "chat-event",
