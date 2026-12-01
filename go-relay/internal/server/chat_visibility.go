@@ -203,7 +203,7 @@ func publicChatEventPayloadWithReason(data map[string]interface{}) (map[string]i
 	}
 
 	// V14 ChatMessage documents no longer expose the legacy isRoll boolean.
-	// For V14 base/OOC messages, require an explicitly empty rolls collection
+	// For V14 base messages, require an explicitly empty rolls collection
 	// when isRoll is absent. Legacy messages must explicitly say isRoll=false.
 	if rawIsRoll, exists := message["isRoll"]; exists {
 		isRoll, ok := rawIsRoll.(bool)
