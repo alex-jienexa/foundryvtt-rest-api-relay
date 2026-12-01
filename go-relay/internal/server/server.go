@@ -952,13 +952,23 @@ func (s *Server) fanoutChatEvent(clientID string, data map[string]interface{}) {
 		sseEventType := eventType
 		if conn.Filters.PublicOnly {
 			var ok bool
-			payload, ok = publicChatEventPayload(data)
+			var rejectReason string
+			payload, ok, rejectReason = publicChatEventPayloadWithReason(data)
 			if !ok {
+				log.Debug().
+					Str("clientId", clientID).
+					Str("eventType", chatEventType(data)).
+					Str("reason", rejectReason).
+					Msg("Chat event dropped by public-only filter")
 				continue
 			}
 			filterMessage = chatEventMessage(payload)
 			sseEventType = "chat-create"
 		} else if !chatEventVisibleToUser(data, conn.Filters.UserID) {
+			log.Debug().
+				Str("clientId", clientID).
+				Str("eventType", chatEventType(data)).
+				Msg("Chat event dropped by user visibility filter")
 			continue
 		}
 
@@ -980,6 +990,10 @@ func (s *Server) fanoutChatEvent(clientID string, data map[string]interface{}) {
 			continue
 		}
 		jsonStr := string(jsonBytes)
+		log.Debug().
+			Str("clientId", clientID).
+			Str("event", sseEventType).
+			Msg("Chat event forwarded to SSE subscriber")
 		conn := conn
 		go func() {
 			select {
