@@ -216,3 +216,40 @@ func TestPublicOnlyFanoutRejectsWhisperInActualFoundryEnvelope(t *testing.T) {
 		t.Fatalf("Foundry whisper envelope was forwarded: %s", recorder.Body.String())
 	}
 }
+
+
+func TestPublicChatPayloadPreservesOnlySafeAuthorAndSpeakerFields(t *testing.T) {
+	data := publicTextChatEvent()
+	data["author"] = map[string]interface{}{
+		"id": "player-1", "name": "Player One", "role": 4,
+	}
+	data["speaker"] = map[string]interface{}{
+		"alias": "The Wanderer", "actor": "Actor.secret", "scene": "Scene.secret",
+	}
+	data["timestamp"] = float64(1730000000)
+
+	payload, ok := publicChatEventPayload(data)
+	if !ok {
+		t.Fatal("expected ordinary public message to pass")
+	}
+	author, ok := payload["author"].(map[string]interface{})
+	if !ok || author["id"] != "player-1" || author["name"] != "Player One" {
+		t.Fatalf("safe author fields missing: %#v", payload["author"])
+	}
+	if _, exists := author["role"]; exists {
+		t.Fatal("author role must not be forwarded")
+	}
+	speaker, ok := payload["speaker"].(map[string]interface{})
+	if !ok || speaker["alias"] != "The Wanderer" {
+		t.Fatalf("safe speaker alias missing: %#v", payload["speaker"])
+	}
+	if _, exists := speaker["actor"]; exists {
+		t.Fatal("speaker actor metadata must not be forwarded")
+	}
+	if _, exists := speaker["scene"]; exists {
+		t.Fatal("speaker scene metadata must not be forwarded")
+	}
+	if payload["timestamp"] != float64(1730000000) {
+		t.Fatalf("safe timestamp missing: %#v", payload["timestamp"])
+	}
+}
