@@ -340,7 +340,6 @@ func TestPublicChatEventPayloadAcceptsNativeFoundryV14Document(t *testing.T) {
 	}
 }
 
-
 func TestPublicChatEventPayloadReportsRejectionReason(t *testing.T) {
 	tests := []struct {
 		name   string
