@@ -36,7 +36,7 @@ func TestChatSendBuildPayloadMapsLegacyTypesToBaseDocument(t *testing.T) {
 func TestChatSendBuildPayloadLeavesMissingAndUnsupportedTypeAlone(t *testing.T) {
 	build := chatSend().BuildPayload
 	for name, params := range map[string]helpers.Params{
-		"missing": {"content": "hello"},
+		"missing":     {"content": "hello"},
 		"unsupported": {"content": "hello", "chatType": float64(4)},
 	} {
 		t.Run(name, func(t *testing.T) {
