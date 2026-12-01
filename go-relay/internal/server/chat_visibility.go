@@ -50,7 +50,6 @@ func chatEventVisibleToUser(data map[string]interface{}, userID string) bool {
 	}
 }
 
-
 // publicChatEventPayload returns a minimal, allowlisted payload only for
 // ordinary public text-message creation events. Every privacy or content
 // attribute must be explicit; unknown/missing metadata fails closed.
