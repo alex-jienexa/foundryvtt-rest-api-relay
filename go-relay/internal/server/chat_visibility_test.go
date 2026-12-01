@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http/httptest"
+	"fmt"
 	"testing"
 
 	"github.com/ThreeHats/foundryvtt-rest-api-relay/go-relay/internal/handler/helpers"
@@ -170,6 +171,46 @@ func TestFanoutChatEventPublicOnlySuppressesPrivateAndRichEvents(t *testing.T) {
 			server.fanoutChatEvent("world-1", data)
 			if recorder.Body.Len() != 0 {
 				t.Fatalf("non-public event was forwarded: %s", recorder.Body.String())
+			}
+		})
+	}
+}
+
+func TestPublicChatEventPayloadAcceptsFoundryV14BaseOOCMessage(t *testing.T) {
+	data := publicTextChatEvent()
+	data["type"] = "base"
+	data["style"] = float64(1)
+
+	payload, ok := publicChatEventPayload(data)
+	if !ok {
+		t.Fatal("expected Foundry V14 base/style=1 public text event to pass")
+	}
+	if payload["type"] != "base" || payload["content"] != "Hello, Westmarch!" {
+		t.Fatalf("unexpected sanitized V14 message: %#v", payload)
+	}
+}
+
+func TestPublicChatEventPayloadRejectsNonOOCFoundryV14Styles(t *testing.T) {
+	for _, style := range []float64{0, 2, 3, 4} {
+		t.Run(fmt.Sprintf("style-%v", style), func(t *testing.T) {
+			data := publicTextChatEvent()
+			data["type"] = "base"
+			data["style"] = style
+			if payload, ok := publicChatEventPayload(data); ok {
+				t.Fatalf("non-OOC V14 style was accepted: %#v", payload)
+			}
+		})
+	}
+}
+
+func TestPublicChatEventPayloadRejectsNonBaseFoundryV14DocumentTypes(t *testing.T) {
+	for _, documentType := range []string{"other", "roll", "whisper"} {
+		t.Run(documentType, func(t *testing.T) {
+			data := publicTextChatEvent()
+			data["type"] = documentType
+			data["style"] = float64(1)
+			if payload, ok := publicChatEventPayload(data); ok {
+				t.Fatalf("non-base V14 document type was accepted: %#v", payload)
 			}
 		})
 	}
