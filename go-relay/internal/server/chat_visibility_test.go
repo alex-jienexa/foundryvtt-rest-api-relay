@@ -108,7 +108,7 @@ func TestPublicChatEventPayloadFailsClosed(t *testing.T) {
 		{name: "missing content", mutate: func(d map[string]interface{}) { delete(d, "content") }},
 		{name: "non-text content", mutate: func(d map[string]interface{}) { d["content"] = map[string]interface{}{"text": "hello"} }},
 		{name: "empty content", mutate: func(d map[string]interface{}) { d["content"] = "  " }},
-		{name: "rich html content", mutate: func(d map[string]interface{}) { d["content"] = "<p>Hello</p>" }},
+		{name: "unsupported html content", mutate: func(d map[string]interface{}) { d["content"] = "<a href=\"https://example.com\">Hello</a>" }},
 		{name: "item card content", mutate: func(d map[string]interface{}) { d["content"] = "<div class='item-card'>Sword</div>" }},
 	}
 	for _, test := range tests {
@@ -153,7 +153,7 @@ func TestFanoutChatEventPublicOnlySuppressesPrivateAndRichEvents(t *testing.T) {
 		{name: "blind", mutate: func(d map[string]interface{}) { d["blind"] = true }},
 		{name: "roll", mutate: func(d map[string]interface{}) { d["isRoll"] = true }},
 		{name: "update", mutate: func(d map[string]interface{}) { d["eventType"] = "update" }},
-		{name: "rich content", mutate: func(d map[string]interface{}) { d["content"] = "<p>secret</p>" }},
+		{name: "rich content", mutate: func(d map[string]interface{}) { d["content"] = "<div class=\"item-card\">secret</div>" }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -308,5 +308,34 @@ func TestPublicChatEventPayloadRejectsNonCreateFoundryEnvelopes(t *testing.T) {
 				t.Fatalf("non-create Foundry event was accepted: %#v", payload)
 			}
 		})
+	}
+}
+
+func TestPublicChatEventPayloadAcceptsNativeFoundryV14Document(t *testing.T) {
+	data := map[string]interface{}{
+		"eventType": "create",
+		"data": map[string]interface{}{
+			"_id": "Bymz9enCqDRMgKXR",
+			"type": "base",
+			"style": float64(1),
+			"content": "<p>Ну привет</p>",
+			"whisper": []interface{}{},
+			"blind": false,
+			"rolls": []interface{}{},
+			"speaker": map[string]interface{}{"alias": "Test Speaker", "actor": "Actor.secret"},
+			"timestamp": float64(1796121661496),
+			"author": "1QIbSagkQ4oEC0Q1",
+			"flags": map[string]interface{}{"secret": true},
+		},
+	}
+	payload, ok := publicChatEventPayload(data)
+	if !ok {
+		t.Fatal("expected native Foundry V14 public OOC document to pass")
+	}
+	if payload["id"] != "Bymz9enCqDRMgKXR" || payload["content"] != "Ну привет" {
+		t.Fatalf("native V14 document was not normalized: %#v", payload)
+	}
+	if payload["isRoll"] != false || payload["type"] != "base" {
+		t.Fatalf("unexpected normalized V14 metadata: %#v", payload)
 	}
 }
