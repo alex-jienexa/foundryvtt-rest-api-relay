@@ -86,9 +86,32 @@ func TestHasSSEChatScopesRequiresBothClientAndUserBinding(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got := hasSSEChatScopes(&helpers.RequestContext{ScopedKey: test.key}, "world-1")
+			got := hasSSEChatScopes(&helpers.RequestContext{ScopedKey: test.key}, "world-1", false)
 			if got != test.want {
 				t.Fatalf("hasSSEChatScopes() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+
+func TestHasSSEChatScopesAllowsPublicOnlyWithExactlyOneClientBinding(t *testing.T) {
+	tests := []struct {
+		name string
+		key  *helpers.ScopedKeyInfo
+		want bool
+	}{
+		{name: "single direct client binding", key: &helpers.ScopedKeyInfo{ScopedClientID: "world-1"}, want: true},
+		{name: "single list client binding", key: &helpers.ScopedKeyInfo{ScopedClientIDs: []string{"world-1"}}, want: true},
+		{name: "multi-client binding rejected", key: &helpers.ScopedKeyInfo{ScopedClientIDs: []string{"world-1", "world-2"}}, want: false},
+		{name: "another client rejected", key: &helpers.ScopedKeyInfo{ScopedClientID: "world-2"}, want: false},
+		{name: "unbound key rejected", key: &helpers.ScopedKeyInfo{}, want: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := hasSSEChatScopes(&helpers.RequestContext{ScopedKey: test.key}, "world-1", true)
+			if got != test.want {
+				t.Fatalf("hasSSEChatScopes(publicOnly) = %v, want %v", got, test.want)
 			}
 		})
 	}
