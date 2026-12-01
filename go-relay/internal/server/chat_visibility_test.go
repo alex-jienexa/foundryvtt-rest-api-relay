@@ -217,7 +217,6 @@ func TestPublicOnlyFanoutRejectsWhisperInActualFoundryEnvelope(t *testing.T) {
 	}
 }
 
-
 func TestPublicChatPayloadPreservesOnlySafeAuthorAndSpeakerFields(t *testing.T) {
 	data := publicTextChatEvent()
 	data["author"] = map[string]interface{}{
