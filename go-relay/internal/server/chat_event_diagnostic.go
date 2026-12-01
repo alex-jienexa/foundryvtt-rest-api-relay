@@ -77,6 +77,10 @@ func redactChatDiagnosticValue(key string, value interface{}) interface{} {
 	case nil:
 		return nil
 	default:
+		// Keep schema discriminator numbers because they determine message shape.
+		if key == "type" || key == "style" {
+			return typed
+		}
 		// Keep the JSON scalar type, but not the value (IDs, timestamps, totals,
 		// recipient IDs, and arbitrary module data can all be sensitive).
 		switch typed.(type) {
