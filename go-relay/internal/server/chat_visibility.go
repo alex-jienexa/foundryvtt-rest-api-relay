@@ -151,23 +151,22 @@ func publicChatEventPayloadWithReason(data map[string]interface{}) (map[string]i
 		return reject("whisper_invalid_type")
 	}
 
-	rawBlind, exists := message["blind"]
-	if !exists {
-		return reject("blind_missing")
-	}
-	blind, ok := rawBlind.(bool)
-	if !ok {
-		return reject("blind_invalid_type")
-	}
-	if blind {
-		return reject("message_is_blind")
+	rawBlind, hasBlind := message["blind"]
+	if hasBlind {
+		blind, ok := rawBlind.(bool)
+		if !ok {
+			return reject("blind_invalid_type")
+		}
+		if blind {
+			return reject("message_is_blind")
+		}
 	}
 
-	// Foundry V14 separates the ChatMessage document type ("base") from
-	// its presentation style (style). The legacy numeric "type" values are
-	// not present in V14 ChatMessage documents; ordinary OOC messages are
-	// represented as type="base", style=1. Keep accepting the legacy shape
-	// for compatibility with older module versions.
+	// Foundry V14 module events serialize ChatMessage.type as "base", but
+	// omit both the default blind=false flag and the presentation style.
+	// An explicitly empty whisper list is therefore the public visibility
+	// signal for this event shape. Non-empty whisper lists were rejected above.
+	// Legacy numeric message types retain the stricter explicit blind check.
 	messageType, hasMessageType := message["type"]
 	if !hasMessageType {
 		return reject("message_type_missing")
@@ -186,24 +185,21 @@ func publicChatEventPayloadWithReason(data map[string]interface{}) (map[string]i
 		if documentType != "base" {
 			return reject("v14_document_type_not_base")
 		}
-		style, exists := message["style"]
-		if !exists {
-			return reject("v14_style_missing")
-		}
-		switch value := style.(type) {
-		case float64:
-			if value != 1 {
-				return reject("v14_style_not_ooc")
+		// Style is presentation metadata, not a privacy boundary. The
+		// observed V14 module payload omits it, and character speech must be
+		// forwarded too. If present, still require a numeric style value.
+		if style, exists := message["style"]; exists {
+			switch style.(type) {
+			case float64, int:
+			default:
+				return reject("v14_style_invalid_type")
 			}
-		case int:
-			if value != 1 {
-				return reject("v14_style_not_ooc")
-			}
-		default:
-			return reject("v14_style_invalid_type")
 		}
 	} else {
 		return reject("message_type_invalid_type")
+	}
+	if !hasBlind && !isV14 {
+		return reject("blind_missing")
 	}
 
 	// V14 ChatMessage documents no longer expose the legacy isRoll boolean.
@@ -265,12 +261,14 @@ func publicChatEventPayloadWithReason(data map[string]interface{}) (map[string]i
 		return reject("message_id_missing")
 	}
 	payload["id"] = id
+	speakerAlias := ""
 	if speaker, ok := message["speaker"].(string); ok && speaker != "" {
 		payload["speaker"] = speaker
 	} else if speaker, ok := message["speaker"].(map[string]interface{}); ok {
 		// Foundry serializes speaker as an object; retain only its public alias.
-		if alias, ok := speaker["alias"].(string); ok && alias != "" {
-			payload["speaker"] = map[string]interface{}{"alias": alias}
+		if alias, ok := speaker["alias"].(string); ok && strings.TrimSpace(alias) != "" {
+			speakerAlias = strings.TrimSpace(alias)
+			payload["speaker"] = map[string]interface{}{"alias": speakerAlias}
 		}
 	}
 	if author, ok := message["author"].(map[string]interface{}); ok {
@@ -279,6 +277,9 @@ func publicChatEventPayloadWithReason(data map[string]interface{}) (map[string]i
 			safeAuthor["id"] = id
 		}
 		if name, ok := author["name"].(string); ok && name != "" {
+			if speakerAlias != "" {
+				name = "[" + speakerAlias + " (" + name + ")]"
+			}
 			safeAuthor["name"] = name
 		}
 		if len(safeAuthor) > 0 {
