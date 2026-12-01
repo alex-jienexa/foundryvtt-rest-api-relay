@@ -123,16 +123,21 @@ func TestPublicChatEventPayloadAllowlist(t *testing.T) {
 	if !ok {
 		t.Fatal("expected ordinary public text event to pass")
 	}
-	if payload["content"] != "Hello, Westmarch!" || payload["eventType"] != "create" {
-		t.Fatalf("unexpected public payload: %#v", payload)
+	envelope, ok := payload["data"].(map[string]interface{})
+	if !ok || envelope["eventType"] != "create" {
+		t.Fatalf("unexpected public event envelope: %#v", payload)
 	}
-	if _, exists := payload["flags"]; exists {
+	message, ok := envelope["data"].(map[string]interface{})
+	if !ok || message["content"] != "Hello, Westmarch!" {
+		t.Fatalf("unexpected sanitized message: %#v", payload)
+	}
+	if _, exists := message["flags"]; exists {
 		t.Fatal("arbitrary flags must not be forwarded")
 	}
-	if _, exists := payload["roll"]; exists {
+	if _, exists := message["roll"]; exists {
 		t.Fatal("roll/document data must not be forwarded")
 	}
-	if payload["isRoll"] != false || payload["blind"] != false {
+	if message["isRoll"] != false || message["blind"] != false {
 		t.Fatalf("privacy markers missing from sanitized payload: %#v", payload)
 	}
 }
@@ -166,5 +171,53 @@ func TestFanoutChatEventPublicOnlySuppressesPrivateAndRichEvents(t *testing.T) {
 				t.Fatalf("non-public event was forwarded: %s", recorder.Body.String())
 			}
 		})
+	}
+}
+
+
+func TestPublicChatEventPayloadUnwrapsActualFoundryModuleEnvelope(t *testing.T) {
+	wrapped := map[string]interface{}{
+		"type": "chat-event",
+		"data": map[string]interface{}{
+			"eventType": "create",
+			"data":      publicTextChatEvent(),
+		},
+	}
+	payload, ok := publicChatEventPayload(wrapped)
+	if !ok {
+		t.Fatal("expected actual Foundry module chat-event envelope to pass")
+	}
+	envelope, ok := payload["data"].(map[string]interface{})
+	if !ok || envelope["eventType"] != "create" {
+		t.Fatalf("unexpected event envelope: %#v", payload)
+	}
+	message, ok := envelope["data"].(map[string]interface{})
+	if !ok || message["content"] != "Hello, Westmarch!" {
+		t.Fatalf("unexpected sanitized message: %#v", payload)
+	}
+	if _, exists := message["flags"]; exists {
+		t.Fatal("Foundry flags must not be included in the forwarded payload")
+	}
+}
+
+func TestPublicOnlyFanoutRejectsWhisperInActualFoundryEnvelope(t *testing.T) {
+	manager := helpers.NewSSEManager()
+	recorder := httptest.NewRecorder()
+	done := make(chan struct{})
+	defer close(done)
+	manager.AddChatSSE(&helpers.SSEConnection{
+		W: recorder, Flusher: recorder, ClientID: "world-1",
+		Filters: helpers.SSEFilters{PublicOnly: true}, Done: done,
+	})
+	message := publicTextChatEvent()
+	message["whisper"] = []interface{}{"gm-user"}
+	wrapped := map[string]interface{}{
+		"type": "chat-event",
+		"data": map[string]interface{}{"eventType": "create", "data": message},
+	}
+	server := &Server{SSEManager: manager}
+	server.fanoutChatEvent("world-1", wrapped)
+	if recorder.Body.Len() != 0 {
+		t.Fatalf("Foundry whisper envelope was forwarded: %s", recorder.Body.String())
 	}
 }
