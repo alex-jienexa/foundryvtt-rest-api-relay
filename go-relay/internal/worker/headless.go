@@ -1680,7 +1680,7 @@ func detectPage(ctx context.Context) string {
 			var result string
 			err := chromedp.Run(checkCtx, chromedp.Evaluate(`
 				(function() {
-					if (document.querySelector('#join-username, select[name="userid" i], input[name="password"]')) return 'login';
+					if (document.querySelector('#join-username, select[name="userid" i], input[name="userid" i], input[name="password"]')) return 'login';
 					if (document.querySelector('li.package.world')) return 'worldList';
 					if (document.querySelector('#ui-left, #sidebar, #game')) return 'game';
 					return 'unknown';
@@ -1776,6 +1776,9 @@ func loginToFoundry(ctx context.Context, username, password string) (string, err
 				} else {
 					return 'fail:configured Foundry user not found in the login dropdown';
 				}
+			} else {
+				const userInput = document.querySelector('input#join-username, input[name="userid" i]');
+				if (userInput && userInput.value.trim()) userId = userInput.value.trim();
 			}
 			try {
 				const resp = await fetch('/join', {
