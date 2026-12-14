@@ -1680,7 +1680,7 @@ func detectPage(ctx context.Context) string {
 			var result string
 			err := chromedp.Run(checkCtx, chromedp.Evaluate(`
 				(function() {
-					if (document.querySelector('input[name="password"]')) return 'login';
+					if (document.querySelector('#join-username, select[name="userid" i], input[name="password"]')) return 'login';
 					if (document.querySelector('li.package.world')) return 'worldList';
 					if (document.querySelector('#ui-left, #sidebar, #game')) return 'game';
 					return 'unknown';
@@ -1731,7 +1731,7 @@ func selectWorld(ctx context.Context, worldName string) error {
 func loginToFoundry(ctx context.Context, username, password string) (string, error) {
 	loginCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	if err := chromedp.Run(loginCtx, chromedp.WaitVisible(`input[name="password"]`, chromedp.ByQuery)); err != nil {
+	if err := chromedp.Run(loginCtx, chromedp.WaitVisible(`#join-username, select[name="userid" i], input[name="userid" i], input[name="password"]`, chromedp.ByQuery)); err != nil {
 		return "", fmt.Errorf("login form not found: %w", err)
 	}
 
@@ -1740,10 +1740,11 @@ func loginToFoundry(ctx context.Context, username, password string) (string, err
 	var preCheck string
 	if err := chromedp.Run(loginCtx, chromedp.Evaluate(fmt.Sprintf(`
 		(function() {
-			const sel = document.querySelector('select[name="userid"]');
+			const sel = document.querySelector('select#join-username, select[name="userid" i]');
 			if (!sel) return 'ok'; // single-user or password-only form
 			const opts = Array.from(sel.options);
-			const match = opts.find(o => o.textContent.trim().toLowerCase() === %q);
+			const target = %q;
+			const match = opts.find(o => o.textContent.trim().toLowerCase() === target || o.value.trim().toLowerCase() === target);
 			if (!match) return 'not-found';
 			if (match.disabled) return 'already-active';
 			return 'ok';
@@ -1765,10 +1766,16 @@ func loginToFoundry(ctx context.Context, username, password string) (string, err
 	js := fmt.Sprintf(`
 		(async function() {
 			var userId = %q;
-			const sel = document.querySelector('select[name="userid"]');
+			const sel = document.querySelector('select#join-username, select[name="userid" i]');
 			if (sel) {
-				const match = Array.from(sel.options).find(o => o.textContent.trim().toLowerCase() === %q);
-				if (match) userId = match.value;
+				const target = %q;
+				const match = Array.from(sel.options).find(o => o.textContent.trim().toLowerCase() === target || o.value.trim().toLowerCase() === target);
+				if (match) {
+					match.selected = true;
+					userId = match.value;
+				} else {
+					return 'fail:configured Foundry user not found in the login dropdown';
+				}
 			}
 			try {
 				const resp = await fetch('/join', {
